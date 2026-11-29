@@ -5,13 +5,13 @@
 # Bumping OBS_VERSION/CEF_VERSION = re-bake the base, then bump the FROM tag
 # below.
 #
-# Why from source on arm64: Ubuntu 24.04 universe ships obs-studio without
+# Why from source on arm64: Ubuntu universe ships obs-studio without
 # CEF (the +dfsg suffix marks the DFSG-stripped build), so browser_source
 # registers as "Source ID not found" at scene load. The OBS PPA bundles CEF
 # but publishes amd64 only — no arm64 across any Ubuntu release. amd64 stays
 # on the PPA build (see Dockerfile).
 # =============================================================================
-FROM ghcr.io/adanalife/obs-cef-base:arm64-32.1.2-6533 AS builder
+FROM ghcr.io/adanalife/obs-cef-base:arm64-33.0.3-7871 AS builder
 
 
 # =============================================================================
@@ -22,7 +22,7 @@ FROM ghcr.io/adanalife/obs-cef-base:arm64-32.1.2-6533 AS builder
 # final stage copies in only the resulting FLAC bytes. Identical to the amd64
 # Dockerfile's `carhum` stage. See carhum/render-variants.sh.
 # =============================================================================
-FROM ghcr.io/adanalife/mirror/ubuntu:24.04 AS carhum
+FROM ghcr.io/adanalife/mirror/ubuntu:26.04 AS carhum
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -33,9 +33,9 @@ RUN bash /opt/carhum/render-variants.sh /opt/carhum/out
 
 
 # =============================================================================
-# Runtime: minimal Ubuntu 24.04 with the artifacts copied over from builder.
+# Runtime: minimal Ubuntu 26.04 with the artifacts copied over from builder.
 # =============================================================================
-FROM ghcr.io/adanalife/mirror/ubuntu:24.04
+FROM ghcr.io/adanalife/mirror/ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -54,25 +54,25 @@ RUN echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula sele
       ca-certificates curl libgl1-mesa-dri \
       fonts-dejavu-core fonts-noto-color-emoji ttf-mscorefonts-installer \
       # OBS runtime deps (mirrors the build deps with -dev stripped) \
-      libavcodec60 libavdevice60 libavfilter9 libavformat60 libavutil58 \
-      libswresample4 libswscale7 libx264-164 \
-      libcurl4 libmbedtls14t64 libjansson4 \
+      libavcodec62 libavdevice62 libavfilter11 libavformat62 libavutil60 \
+      libswresample6 libswscale9 libx264-165 \
+      libcurl4 libmbedtls21 libjansson4 \
       libluajit-5.1-2 \
-      libpython3.12 \
+      libpython3.14 \
       libx11-6 libxcb1 libxcb-randr0 libxcb-shm0 libxcb-xinerama0 \
       libxcb-composite0 libxcomposite1 libxinerama1 libxcb-xfixes0 \
       libxss1 libglvnd0 libgles2 libwayland-client0 libwayland-egl1 \
       librist4 libsrt1.5-openssl libpci3 libpipewire-0.3-0t64 \
       libqrcodegencpp1 \
-      libqt6core6t64 libqt6gui6t64 libqt6widgets6t64 libqt6svg6 libqt6network6t64 \
-      libqt6dbus6t64 libqt6xml6t64 libqt6concurrent6t64 \
+      libqt6core6t64 libqt6gui6 libqt6widgets6 libqt6svg6 libqt6network6 \
+      libqt6dbus6 libqt6xml6 libqt6concurrent6 \
       qt6-image-formats-plugins qt6-wayland \
       libasound2t64 libfdk-aac2 libfontconfig1 libfreetype6 \
       libjack-jackd2-0 libpulse0 libsndio7.0 libspeexdsp1 libudev1 \
       libv4l-0t64 libva2 libdrm2 \
       # CEF runtime deps (chromium needs these even headless) \
       libnss3 libgbm1 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 \
-      libcups2t64 libxdamage1 libxkbcommon0 libxkbfile1 libexpat1 libpango-1.0-0 \
+      libcups2t64 libxdamage1 libxrandr2 libxkbcommon0 libxkbfile1 libexpat1 libpango-1.0-0 \
       # obsws-python venv for the browser-source refresh and the scene check \
       python3 python3-venv \
     && rm -rf /var/lib/apt/lists/*
