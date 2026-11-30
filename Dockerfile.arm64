@@ -22,7 +22,7 @@ FROM ghcr.io/adanalife/obs-cef-base:arm64-32.1.2-6533 AS builder
 # final stage copies in only the resulting FLAC bytes. Identical to the amd64
 # Dockerfile's `carhum` stage. See carhum/render-variants.sh.
 # =============================================================================
-FROM ghcr.io/adanalife/mirror/ubuntu:24.04 AS carhum
+FROM ghcr.io/adanalife/mirror/ubuntu:26.04 AS carhum
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -35,7 +35,7 @@ RUN bash /opt/carhum/render-variants.sh /opt/carhum/out
 # =============================================================================
 # Runtime: minimal Ubuntu 24.04 with the artifacts copied over from builder.
 # =============================================================================
-FROM ghcr.io/adanalife/mirror/ubuntu:24.04
+FROM ghcr.io/adanalife/mirror/ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
