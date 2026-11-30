@@ -9,8 +9,12 @@ from __future__ import annotations
 import base64
 import importlib.machinery
 import importlib.util
+import json
 import pathlib
 import struct
+import sys
+import time
+import types
 
 import pytest
 
@@ -263,3 +267,89 @@ def test_force_reloads_every_source_unseen_and_remembers_nothing():
         "right rotating",
     ]
     assert reloads == {"right rotating": 1000.0}
+
+
+# --- main: what one run leaves behind for the next ---
+
+
+class _Flaky(_Client):
+    """A scene whose named source fails its screenshot, as a dropped websocket would."""
+
+    broken = "right rotating"
+
+    def get_source_screenshot(self, name, *args):
+        if name == self.broken:
+            raise OSError("websocket closed")
+        return super().get_source_screenshot(name, *args)
+
+
+@pytest.fixture
+def run_main(monkeypatch, tmp_path):
+    """Runs main() against a scene client, with the reload memory in tmp_path
+    and no real gap between the two writes of a swap."""
+    state = tmp_path / "reloads.json"
+    monkeypatch.setattr(refresh, "STATE_PATH", str(state))
+    # load_reloads binds the path as its default, so the read is pointed there too.
+    monkeypatch.setattr(refresh.load_reloads, "__defaults__", (str(state),))
+    monkeypatch.setattr(refresh, "RELOAD_GAP_S", 0)
+
+    def run(client, *argv):
+        class _Connected:
+            def __init__(self, **kwargs):
+                pass
+
+            def __enter__(self):
+                return client
+
+            def __exit__(self, *exc):
+                return False
+
+        monkeypatch.setitem(
+            sys.modules, "obsws_python", types.SimpleNamespace(ReqClient=_Connected)
+        )
+        monkeypatch.setattr(sys, "argv", ["obs-browser-refresh", *argv])
+        return refresh.main()
+
+    run.state = state
+    return run
+
+
+def _writes(client):
+    return [c for c in client.calls if c[0] == "write"]
+
+
+def test_the_next_run_remembers_what_this_one_reloaded(run_main):
+    # Each cycle is a fresh process, so the once-only reload holds only if one
+    # run saves its reloads and the next one reads them back.
+    first, second = _scene(), _scene()
+    assert run_main(first) == 0
+    assert len(_writes(first)) == 2
+    assert list(json.loads(run_main.state.read_text())) == ["right rotating"]
+    assert run_main(second) == 0
+    assert _writes(second) == []
+
+
+def test_a_run_that_fails_partway_still_saves_the_reloads_it_made(run_main):
+    client = _Flaky(
+        inputs=[
+            ("left rotating", "browser_source"),
+            ("right rotating", "browser_source"),
+        ],
+        urls={
+            "left rotating": "http://onscreens/left",
+            "right rotating": "http://onscreens/right",
+        },
+        frames={"left rotating": BLANK, "right rotating": BLANK},
+    )
+    assert run_main(client) == 1
+    assert len(_writes(client)) == 2
+    assert list(json.loads(run_main.state.read_text())) == ["left rotating"]
+
+
+def test_all_reloads_every_source_and_leaves_the_saved_reloads_alone(run_main):
+    saved = json.dumps({"right rotating": time.time()})
+    run_main.state.write_text(saved)
+    client = _scene()
+    assert run_main(client, "--all") == 0
+    assert len(_writes(client)) == 4
+    assert run_main.state.read_text() == saved
