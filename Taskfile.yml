@@ -26,6 +26,17 @@ tasks:
     cmds:
       - docker build -f Dockerfile.arm64 --build-arg VERSION={{.VERSION}} --build-arg SHA={{.SHA}} -t obs:dev-arm64 .
 
+  # Nix runs inside a container, so the host needs only Docker. The image is
+  # built for the Docker VM's own architecture; the obs-nix-store volume keeps
+  # the downloaded store between builds.
+  image:build:nix:
+    desc: Build the Nix image (flake.nix, no base distro) and load it as obs:nix
+    cmds:
+      - |
+        docker run --rm -v obs-nix-store:/nix -v "{{.ROOT_DIR}}:/src:ro" nixos/nix sh -c '
+          $(nix --extra-experimental-features "nix-command flakes" build path:/src --no-link --print-out-paths)
+        ' | docker load
+
   image:smoke:
     desc: Build the amd64 image, run it (no STREAM_KEY), and wait for the healthcheck
     cmds:
