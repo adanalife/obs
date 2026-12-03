@@ -4,7 +4,7 @@
 # image gains only the resulting FLAC bytes. Reuses the already-mirrored ubuntu
 # base (apt ships python3-numpy/scipy + ffmpeg), so there's no extra GHCR mirror
 # to maintain. See carhum/render-variants.sh.
-FROM ghcr.io/adanalife/mirror/ubuntu:24.04 AS carhum
+FROM ghcr.io/adanalife/mirror/ubuntu:26.04 AS carhum
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -13,7 +13,7 @@ RUN apt-get update \
 COPY carhum/ /opt/carhum/
 RUN bash /opt/carhum/render-variants.sh /opt/carhum/out
 
-FROM ghcr.io/adanalife/mirror/ubuntu:24.04
+FROM ghcr.io/adanalife/mirror/ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
