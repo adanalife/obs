@@ -13,6 +13,12 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.18.2] — 2026-12-04
+
+### Fixed
+
+- The arm64 image builds again: its runtime stage stays on Ubuntu 24.04, whose libraries the arm64 OBS build links against. ([#221](https://github.com/adanalife/obs/pull/221))
+
 ## [v2.18.1] — 2026-12-04
 
 ### Fixed
