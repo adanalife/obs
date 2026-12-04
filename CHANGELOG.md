@@ -13,6 +13,18 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.18.1] — 2026-12-04
+
+### Fixed
+
+- Browser sources don't draw a scrollbar over the stream when their page fails to load; an error such as a 404 shows as plain text. ([#218](https://github.com/adanalife/obs/pull/218))
+- The browser-source refresher reloads a source whose page failed to load (a 404, a refused connection) once its URL answers again, instead of leaving the error page on stream. ([#219](https://github.com/adanalife/obs/pull/219))
+
+### CI / Tooling
+
+- Tests pin the reload memory `obs-browser-refresh` keeps between runs (saved after a partial failure, untouched by `--all`). ([#214](https://github.com/adanalife/obs/pull/214))
+- Tests pin the scene preview's framing proxy and its skip of hidden items. ([#214](https://github.com/adanalife/obs/pull/214))
+
 ## [v2.18.0] — 2026-11-27
 
 ### Added
