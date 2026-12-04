@@ -34,8 +34,11 @@ RUN bash /opt/carhum/render-variants.sh /opt/carhum/out
 
 # =============================================================================
 # Runtime: minimal Ubuntu 24.04 with the artifacts copied over from builder.
+# Pinned to 24.04: the builder's OBS/CEF binaries link against noble's
+# libraries, and the package list below names them (libavcodec60, the *t64
+# Qt 6 libraries), none of which 26.04 ships. Moves with the base image.
 # =============================================================================
-FROM ghcr.io/adanalife/mirror/ubuntu:26.04
+FROM ghcr.io/adanalife/mirror/ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 

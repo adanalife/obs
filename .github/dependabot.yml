@@ -80,6 +80,12 @@ updates:
     cooldown:
       default-days: 7
     rebase-strategy: disabled
+    # Dockerfile.arm64's runtime stage stays on 24.04 until the arm64 OBS/CEF
+    # base moves; a bump to 26.04 there fails the arm64 release build. The
+    # amd64 Dockerfile is already on 26.04, so this only holds the arm64 one.
+    ignore:
+      - dependency-name: adanalife/mirror/ubuntu
+        versions: ["26.04"]
   # The cdk8s authoring layer's Python dependencies, declared in
   # pyproject.toml's dependency-groups and locked in uv.lock. Without this
   # entry they take no updates at all, security included.
