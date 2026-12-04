@@ -74,6 +74,12 @@ class EnvConfig:
     # without it and entrypoint.sh falls back to the carhum bed if asked for the
     # album anyway.
     music_share: bool = False
+    # Per-platform image tag, for running one instance on a different build of
+    # the image ({} = every platform on tag_for("obs")).
+    # shortcut: the pull policy and the PreSync image gate still follow the
+    # env's own tag, so this fits floating-tag envs only; teach both about it
+    # before pinning a platform on prod.
+    obs_image_tag: dict[str, str] = dataclasses.field(default_factory=dict)
     priority_class: str = ""  # prod-stream on prod; "" elsewhere
     tailscale: bool = False  # emit the tailscale Ingress alongside the traefik one
 
@@ -161,6 +167,10 @@ ENVS: dict[str, EnvConfig] = {
             "tiktok": 4000
         },  # known-good; 6000 plays back black on TikTok — see prod note
         obs_cpu_request="200m",
+        # twitch runs the Nix build of the image (flake.nix, published as :nix
+        # by nix-image.yml), so it meets the iGPU, VAAPI and real overlays
+        # beside the Dockerfile build the other platforms run.
+        obs_image_tag={"twitch": "nix"},
         music_share=True,
         tailscale=True,
     ),

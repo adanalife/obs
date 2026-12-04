@@ -21,7 +21,9 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-root}"
 export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
 export SWAYSOCK="$XDG_RUNTIME_DIR/sway-ipc.sock"
 
-pgrep -x obs >/dev/null || exit 1
+# The Nix image starts OBS through a wrapper, which names the process
+# `.obs-wrapped`.
+pgrep -x 'obs|\.obs-wrapped' >/dev/null || exit 1
 
 # `swaymsg -t get_tree` proves the compositor is responsive. We don't
 # need jq to walk the tree — a grep on the title field catches the
