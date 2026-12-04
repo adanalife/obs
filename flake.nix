@@ -144,6 +144,8 @@
                     pkgs.gettext
                     pkgs.jq
                     pkgs.procps
+                    # The pod's wait-onscreens init container runs this image.
+                    pkgs.curl
                   ]
                   ++ lib.optional intel pkgs.libva-utils
                 )
