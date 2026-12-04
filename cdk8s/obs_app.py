@@ -419,7 +419,7 @@ class ObsInstance(Construct):
             requests["gpu.intel.com/i915"] = "1"
             limits["gpu.intel.com/i915"] = "1"
 
-        image_ref = f"{IMAGE}:{env.tag_for('obs')}"
+        image_ref = f"{IMAGE}:{env.obs_image_tag.get(platform, env.tag_for('obs'))}"
         container = {
             "name": "obs",
             "image": image_ref,
