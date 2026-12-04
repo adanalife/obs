@@ -8,6 +8,8 @@
 # onscreens-server was up. Sources with content on them are left alone.
 # A source that stays blank after its reload (an overlay between shows) is
 # left alone too, until it shows content again or an hour has passed.
+# A source whose url failed (a 404, a refused connection) is reloaded once
+# the url answers again, since the error page it loaded isn't blank.
 #
 # Connects via obs-websocket on localhost:4455, so it depends on OBS being
 # up and listening. A cycle that can't reach it (OBS not up yet, or
