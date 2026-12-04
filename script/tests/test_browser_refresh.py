@@ -25,6 +25,13 @@ refresh = importlib.util.module_from_spec(spec)
 loader.exec_module(refresh)
 
 
+@pytest.fixture(autouse=True)
+def _urls_answer(monkeypatch):
+    """Every source's url answers unless a test says otherwise, so no test
+    reaches the network."""
+    monkeypatch.setattr(refresh, "url_ok", lambda url: True)
+
+
 def bmp(pixels: list[bytes], width: int, bpp: int) -> bytes:
     """A minimal BMP: 14-byte file header + 40-byte BITMAPINFOHEADER + rows,
     padded to four bytes like a real writer does."""
@@ -269,6 +276,67 @@ def test_force_reloads_every_source_unseen_and_remembers_nothing():
     assert reloads == {"right rotating": 1000.0}
 
 
+# --- failing: an error page isn't blank, so its url's recovery reloads it ---
+
+
+def test_a_failing_url_is_remembered_and_left_alone():
+    # Reloading onto a 404 would only load the 404 again.
+    client, failing = _scene(), {}
+    assert refresh.refresh_blank(
+        client,
+        sleep=client.sleep,
+        failing=failing,
+        now=lambda: 1000.0,
+        probe=lambda url: url != "http://onscreens/right",
+    ) == (2, 0)
+    assert failing == {"right rotating": 1000.0}
+    assert ("shot", "right rotating") not in client.calls
+
+
+def test_a_recovered_url_reloads_its_source_even_with_content_on_it():
+    # The 404 text is content: the screenshot alone would leave it up forever.
+    client, failing = _scene(), {"left rotating": 1000.0}
+    assert refresh.refresh_blank(
+        client, sleep=client.sleep, failing=failing, probe=lambda url: True
+    ) == (2, 2)
+    assert failing == {}
+    assert ("shot", "left rotating") not in client.calls
+    assert [c[1] for c in _writes(client)][:2] == ["left rotating"] * 2
+
+
+def test_url_ok_reads_the_status_and_shrugs_off_an_unreachable_host():
+    import http.server
+    import threading
+
+    class _Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            self.send_response(200 if self.path == "/ok" else 404)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        url_ok = loader_url_ok()
+        assert url_ok(f"{base}/ok")
+        assert not url_ok(f"{base}/weather")
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert not url_ok(base)  # closed now: refused
+    assert not url_ok("not a url")
+
+
+def loader_url_ok():
+    """The real url_ok, from under the autouse stub."""
+    fresh = importlib.util.module_from_spec(spec)
+    loader.exec_module(fresh)
+    return fresh.url_ok
+
+
 # --- main: what one run leaves behind for the next ---
 
 
@@ -289,6 +357,7 @@ def run_main(monkeypatch, tmp_path):
     and no real gap between the two writes of a swap."""
     state = tmp_path / "reloads.json"
     monkeypatch.setattr(refresh, "STATE_PATH", str(state))
+    monkeypatch.setattr(refresh, "FAILING_PATH", str(tmp_path / "failing.json"))
     # load_reloads binds the path as its default, so the read is pointed there too.
     monkeypatch.setattr(refresh.load_reloads, "__defaults__", (str(state),))
     monkeypatch.setattr(refresh, "RELOAD_GAP_S", 0)
@@ -353,3 +422,16 @@ def test_all_reloads_every_source_and_leaves_the_saved_reloads_alone(run_main):
     assert run_main(client, "--all") == 0
     assert len(_writes(client)) == 4
     assert run_main.state.read_text() == saved
+
+
+def test_a_failure_seen_by_one_run_is_reloaded_by_the_run_that_sees_it_recover(
+    run_main, monkeypatch
+):
+    monkeypatch.setattr(refresh, "url_ok", lambda url: not url.endswith("left"))
+    first = _scene()
+    assert run_main(first) == 0
+    assert "left rotating" not in [c[1] for c in _writes(first)]
+    monkeypatch.setattr(refresh, "url_ok", lambda url: True)
+    second = _scene()
+    assert run_main(second) == 0
+    assert "left rotating" in [c[1] for c in _writes(second)]
