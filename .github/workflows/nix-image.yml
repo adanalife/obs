@@ -1,0 +1,93 @@
+# The Nix build of the image (flake.nix). Builds it for amd64, proves it boots
+# to a healthy state under the restrictions the pod applies, and on main pushes
+# it as the floating :nix tag — what stage-1's twitch instance deploys
+# (cdk8s/config.py's obs_image_tag). The Dockerfile build stays the image
+# everything else runs; see testing.yml and dev-image.yml for that one.
+name: nix-image
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+# On main only the newest merge matters — :nix tracks HEAD.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+defaults:
+  run:
+    # Named so the steps run with pipefail: the build is piped into docker load.
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v32
+
+      # Everything comes from nixpkgs' binary cache; nothing compiles. The build
+      # result is a script that streams the image tarball.
+      # shortcut: the store is downloaded fresh each run (~500 MB); add a store
+      # cache if this job's minutes start to matter.
+      - name: Build and load the image
+        run: |
+          stream=$(nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths)
+          "$stream" | docker load
+
+      # The pod drops every capability and forbids privilege escalation, and
+      # root without CAP_DAC_OVERRIDE is held to file modes — which a store-built
+      # filesystem gets wrong more easily than an apt-installed one.
+      - name: Run OBS (no STREAM_KEY, the pod's restrictions)
+        run: docker run -d --name obs-nix --cap-drop ALL --security-opt no-new-privileges obs:nix
+
+      - name: Wait for healthcheck
+        run: |
+          for i in $(seq 1 30); do
+            state=$(docker inspect -f '{{.State.Health.Status}}' obs-nix)
+            echo "OBS health: $state ($i/30)"
+            [ "$state" = "healthy" ] && exit 0
+            sleep 2
+          done
+          echo "OBS failed to become healthy" >&2
+          exit 1
+
+      - name: Verify version files baked into image
+        run: |
+          docker exec obs-nix test -s /etc/tripbot/version
+          docker exec obs-nix test -s /etc/tripbot/sha
+
+      # The pod's wait-onscreens init container runs this image as an
+      # unprivileged user and needs these four on PATH.
+      - name: Verify the init container's tools
+        run: docker run --rm --user 65532 --cap-drop ALL --entrypoint sh obs:nix -c 'command -v curl seq sleep sh'
+
+      - name: Container logs
+        if: always()
+        run: docker logs obs-nix
+
+      - name: Tear down
+        if: always()
+        continue-on-error: true
+        run: docker rm -f obs-nix
+
+      - name: Login to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push :nix
+        if: github.event_name == 'push'
+        run: |
+          docker tag obs:nix ghcr.io/adanalife/obs:nix
+          docker push ghcr.io/adanalife/obs:nix
