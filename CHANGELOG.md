@@ -13,6 +13,16 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.19.0] — 2026-12-10
+
+### Added
+
+- An experimental Nix build of the image (`task image:build:nix`): the same layout and entrypoint assembled from nixpkgs with no base distro, one definition for amd64 and arm64. CI publishes it as `:nix`, and stage's twitch instance runs it. ([#217](https://github.com/adanalife/obs/pull/217))
+
+### Fixed
+
+- obs-browser-refresh retries a reload that OBS refused or timed out on at the next run, instead of counting it as done (which left a blank source alone for an hour and an error page up for good). ([#225](https://github.com/adanalife/obs/pull/225))
+
 ## [v2.18.2] — 2026-12-04
 
 ### Fixed
