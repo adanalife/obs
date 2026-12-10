@@ -161,7 +161,7 @@ def refresh_blank(
         if not force and not probe(url):
             failing.setdefault(name, now())
             continue
-        recovered = not force and failing.pop(name, None) is not None
+        recovered = not force and name in failing
         if not force and not recovered:
             shot = client.get_source_screenshot(name, "bmp", SHOT_W, SHOT_H, -1)
             if not is_blank(decode_screenshot(shot.image_data)):
@@ -169,12 +169,17 @@ def refresh_blank(
                 continue
             if name in reloads and now() - reloads[name] < RETRY_S:
                 continue
-            reloads[name] = now()
         client.set_input_settings(name, {"url": BLANK_URL}, True)
         try:
             sleep(RELOAD_GAP_S)
         finally:
             client.set_input_settings(name, {"url": url}, True)
+        # Remembered only once the swap has landed: one that OBS refused or
+        # timed out on is owed to the next run, not written off as done.
+        if recovered:
+            del failing[name]
+        elif not force:
+            reloads[name] = now()
         reloaded += 1
         kind = "" if force else "recovered " if recovered else "blank "
         print(f"Reloaded {kind}source: {name}")
