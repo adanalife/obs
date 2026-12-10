@@ -304,6 +304,35 @@ def test_a_recovered_url_reloads_its_source_even_with_content_on_it():
     assert [c[1] for c in _writes(client)][:2] == ["left rotating"] * 2
 
 
+class _Refusing(_Client):
+    """A scene whose every write fails, as a websocket that times out would."""
+
+    def set_input_settings(self, name, settings, overlay):
+        raise OSError("websocket timed out")
+
+
+@pytest.mark.parametrize(
+    "frame, failing",
+    [(BLANK, {}), (LIT, {"left rotating": 1000.0})],
+    ids=["blank", "recovered"],
+)
+def test_a_swap_that_fails_is_owed_to_the_next_run(frame, failing):
+    # Remembering the reload before it lands would leave a blank source alone
+    # for RETRY_S, and an error page up for good.
+    urls = {"left rotating": "http://onscreens/left"}
+    scene = [("left rotating", "browser_source")], urls, {"left rotating": frame}
+    reloads, was_failing = {}, dict(failing)
+    with pytest.raises(OSError):
+        refresh.refresh_blank(_Refusing(*scene), reloads=reloads, failing=failing)
+    assert (reloads, failing) == ({}, was_failing)
+
+    client = _Client(*scene)
+    assert refresh.refresh_blank(
+        client, sleep=client.sleep, reloads=reloads, failing=failing
+    ) == (1, 1)
+    assert len(_writes(client)) == 2
+
+
 def test_url_ok_reads_the_status_and_shrugs_off_an_unreachable_host():
     import http.server
     import threading
