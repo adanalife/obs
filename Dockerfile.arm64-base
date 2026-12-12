@@ -9,14 +9,14 @@
 #
 # References:
 #   - Build wiki: https://github.com/obsproject/obs-studio/wiki/Build-Instructions-For-Linux
-#   - aarch64 CEF: https://cdn-fastly.obsproject.com/downloads/cef_binary_6533_linux_aarch64_v6.tar.xz
+#   - aarch64 CEF: https://cdn-fastly.obsproject.com/downloads/cef_binary_7871_linux_aarch64.tar.xz
 # =============================================================================
 FROM ghcr.io/adanalife/mirror/ubuntu:26.04 AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-ARG OBS_VERSION=32.1.2
-ARG CEF_VERSION=6533
+ARG OBS_VERSION=33.0.3
+ARG CEF_VERSION=7871
 
 # Build-system + OBS dependencies, mirroring the Debian-based section of the
 # OBS Build-Instructions-For-Linux wiki page.
@@ -44,13 +44,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       # CEF link-time deps (chromium pulls in NSS, ATK, AT-SPI2, XDamage, etc.) \
       libnss3-dev libatk1.0-dev libatk-bridge2.0-dev libatspi2.0-dev \
       libxdamage-dev libxkbcommon-dev libcups2-dev libpango1.0-dev \
-      libxshmfence-dev libnspr4-dev \
+      libxshmfence-dev libnspr4-dev libxrandr-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # CEF tarball pinned to aarch64; amd64 builds use the PPA in Dockerfile.
 WORKDIR /opt
 RUN curl -fsSL -o /tmp/cef.tar.xz \
-         "https://cdn-fastly.obsproject.com/downloads/cef_binary_${CEF_VERSION}_linux_aarch64_v6.tar.xz" \
+         "https://cdn-fastly.obsproject.com/downloads/cef_binary_${CEF_VERSION}_linux_aarch64.tar.xz" \
     && mkdir -p /opt/cef \
     && tar xf /tmp/cef.tar.xz -C /opt/cef --strip-components=1 \
     && rm /tmp/cef.tar.xz
@@ -81,7 +81,7 @@ RUN cmake --install build_ubuntu --prefix /opt/obs-install
 # =============================================================================
 # Final stage: ship only the install tree. Downstream `Dockerfile.arm64` will
 # `COPY --from=builder /opt/obs-install/ /usr/local/` and apt-install the
-# runtime dependencies on top of its own ubuntu:24.04 base.
+# runtime dependencies on top of its own ubuntu:26.04 base.
 # =============================================================================
 FROM scratch
 COPY --from=builder /opt/obs-install/ /opt/obs-install/
