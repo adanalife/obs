@@ -322,7 +322,7 @@ def test_a_swap_that_fails_is_owed_to_the_next_run(frame, failing):
     urls = {"left rotating": "http://onscreens/left"}
     scene = [("left rotating", "browser_source")], urls, {"left rotating": frame}
     reloads, was_failing = {}, dict(failing)
-    with pytest.raises(OSError):
+    with pytest.raises(RuntimeError):
         refresh.refresh_blank(_Refusing(*scene), reloads=reloads, failing=failing)
     assert (reloads, failing) == ({}, was_failing)
 
@@ -378,6 +378,28 @@ class _Flaky(_Client):
         if name == self.broken:
             raise OSError("websocket closed")
         return super().get_source_screenshot(name, *args)
+
+
+def test_a_failing_source_does_not_stop_the_sources_after_it(capsys):
+    client = _Flaky(
+        inputs=[
+            ("right rotating", "browser_source"),
+            ("left rotating", "browser_source"),
+        ],
+        urls={
+            "left rotating": "http://onscreens/left",
+            "right rotating": "http://onscreens/right",
+        },
+        frames={"left rotating": BLANK, "right rotating": BLANK},
+    )
+    reloads = {}
+    with pytest.raises(RuntimeError, match="right rotating"):
+        refresh.refresh_blank(
+            client, sleep=client.sleep, reloads=reloads, probe=lambda u: True
+        )
+    assert list(reloads) == ["left rotating"]
+    assert {c[1] for c in _writes(client)} == {"left rotating"}
+    assert "websocket closed" in capsys.readouterr().err
 
 
 @pytest.fixture
