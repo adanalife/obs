@@ -13,6 +13,12 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.19.1] — 2026-12-12
+
+### Fixed
+
+- obs-browser-refresh checks every browser source even when one fails, logging the failure and exiting non-zero at the end, instead of stopping at the first error. ([#226](https://github.com/adanalife/obs/pull/226))
+
 ## [v2.19.0] — 2026-12-10
 
 ### Added
