@@ -13,6 +13,12 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.20.0] — 2026-12-14
+
+### Changed
+
+- YouTube's prod OBS runs the Nix build of the image, published as `nix-<version>` with each release. ([#229](https://github.com/adanalife/obs/pull/229))
+
 ## [v2.19.1] — 2026-12-12
 
 ### Fixed
