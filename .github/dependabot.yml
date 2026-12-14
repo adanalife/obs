@@ -59,6 +59,11 @@ updates:
     cooldown:
       default-days: 7
     rebase-strategy: disabled
+    # setup-uv ships a patch nearly every week and publishes no floating major
+    # tag, so each would be its own PR. Minors and majors still come through.
+    ignore:
+      - dependency-name: astral-sh/setup-uv
+        update-types: ["version-update:semver-patch"]
   - package-ecosystem: docker
     directory: /
     schedule:
