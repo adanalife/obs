@@ -446,3 +446,30 @@ def test_the_music_claim_is_mounted_exactly_where_its_sync_gate_runs():
         f"mounted in {sorted(mounting)} but gated in {sorted(gated)}"
     )
     assert len(claims) == 1, f"the music share is bound under several names: {claims}"
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [m for m in MANIFESTS if m.stem.startswith("prod-")],
+    ids=lambda p: p.stem,
+)
+def test_prod_obs_runs_an_immutable_tag_its_image_gate_probes(manifest: Path):
+    """A prod OBS pulls IfNotPresent, so its tag must never move under it, and
+    the PreSync gate must probe that same tag or a Recreate sync can tear the
+    live pod down onto an image that isn't built — a stream outage. A floating
+    variant tag (`:nix`) on prod breaks both at once.
+    """
+    docs = _docs(manifest)
+    image = _obs_container(docs)["image"]
+    tag = image.rsplit(":", 1)[1]
+    assert re.fullmatch(r"(\w+-)?\d+\.\d+\.\d+", tag), f"{image} is not a release tag"
+    gates = [
+        j
+        for j in _by_kind(docs, "Job")
+        if j["metadata"]["name"].endswith("-image-gate")
+    ]
+    assert len(gates) == 1, f"{manifest.stem} has {len(gates)} image gates"
+    gate_args = gates[0]["spec"]["template"]["spec"]["containers"][0]["args"]
+    assert gate_args == ["manifest", image]
+    init_images = {c["image"] for c in _pod_spec(docs)["initContainers"]}
+    assert init_images == {image}

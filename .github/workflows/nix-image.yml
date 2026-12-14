@@ -1,14 +1,17 @@
 # The Nix build of the image (flake.nix). Builds it for amd64, proves it boots
-# to a healthy state under the restrictions the pod applies, and on main pushes
-# it as the floating :nix tag — what stage-1's twitch instance deploys
-# (cdk8s/config.py's obs_image_tag). The Dockerfile build stays the image
-# everything else runs; see testing.yml and dev-image.yml for that one.
+# to a healthy state under the restrictions the pod applies, then publishes it:
+# the floating :nix from main (stage's variant) and an immutable nix-<version>
+# from each release tag (prod's, pinned through versions.yaml). Which platforms
+# run it is cdk8s/config.py's obs_image_variant; the Dockerfile build stays the
+# image everything else runs (testing.yml, dev-image.yml, release.yml).
 name: nix-image
 on:
   pull_request:
   push:
     branches:
       - main
+    tags:
+      - v*
 
 # On main only the newest merge matters — :nix tracks HEAD.
 concurrency:
@@ -87,7 +90,16 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push :nix
-        if: github.event_name == 'push'
+        if: github.ref == 'refs/heads/main'
         run: |
           docker tag obs:nix ghcr.io/adanalife/obs:nix
           docker push ghcr.io/adanalife/obs:nix
+
+      # Same bare version as release.yml's tags (v2.19.1 → 2.19.1); the prod
+      # PreSync image gate holds a sync until this tag exists.
+      - name: Push :nix-<version>
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          tag="ghcr.io/adanalife/obs:nix-${GITHUB_REF_NAME#v}"
+          docker tag obs:nix "$tag"
+          docker push "$tag"
