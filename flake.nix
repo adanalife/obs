@@ -2,9 +2,16 @@
   description = "The OBS streaming container, built from nixpkgs with no base distro";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+  # OBS and the graphics stack it loads, which the stable branch holds a major
+  # behind. Everything else stays on nixpkgs.
+  inputs.nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      nixpkgs-unstable,
+    }:
     let
       inherit (nixpkgs) lib;
       image =
@@ -15,6 +22,10 @@
             # Trebuchet MS, which the onscreen text sources name.
             config.allowUnfreePredicate = p: lib.getName p == "corefonts";
           };
+          # OBS, Mesa and the Intel media driver come from one package set:
+          # Mesa's loaders (libgbm, libEGL, in OBS's closure) refuse drivers
+          # from a different Mesa build, so mixing sets breaks the VAAPI path.
+          gfx = import nixpkgs-unstable { inherit system; };
           intel = system == "x86_64-linux";
 
           # The scripts call /opt/obs/venv/bin/python and .../websockify.
@@ -28,7 +39,7 @@
           # under /run/opengl-driver, as on NixOS.
           drivers = pkgs.buildEnv {
             name = "opengl-driver";
-            paths = [ pkgs.mesa ] ++ lib.optional intel pkgs.intel-media-driver;
+            paths = [ gfx.mesa ] ++ lib.optional intel gfx.intel-media-driver;
           };
 
           fonts = pkgs.makeFontsConf {
@@ -135,7 +146,7 @@
                 lib.makeBinPath (
                   [
                     xdgScreensaver
-                    pkgs.obs-studio
+                    gfx.obs-studio
                     pkgs.sway-unwrapped
                     pkgs.swaybg
                     pkgs.wayvnc
@@ -152,7 +163,7 @@
                     # The pod's wait-onscreens init container runs this image.
                     pkgs.curl
                   ]
-                  ++ lib.optional intel pkgs.libva-utils
+                  ++ lib.optional intel gfx.libva-utils
                 )
               }"
               "HOME=/root"
