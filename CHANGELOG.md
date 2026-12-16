@@ -13,6 +13,24 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.21.0] — 2026-12-16
+
+### Added
+
+- A `Reply` browser source at the lower left of the Main scene, showing the tripbot reply onscreen: a command's answer on the platforms whose chat the bot cannot post to. ([#209](https://github.com/adanalife/obs/pull/209))
+
+### Changed
+
+- The Nix build of the image runs OBS 33 (with CEF 7871 and the Mesa/Intel driver stack it loads) from nixos-unstable; everything else stays on the stable branch. ([#237](https://github.com/adanalife/obs/pull/237))
+
+### Fixed
+
+- The Nix image reports its release version (`2.20.0`), not the commit, on release builds. ([#233](https://github.com/adanalife/obs/pull/233))
+
+### CI / Tooling
+
+- Dependabot keeps `flake.lock`'s nixpkgs current for the Nix build of the image. ([#235](https://github.com/adanalife/obs/pull/235))
+
 ## [v2.20.0] — 2026-12-14
 
 ### Changed
