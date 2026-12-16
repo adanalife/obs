@@ -144,9 +144,9 @@ ENVS: dict[str, EnvConfig] = {
         obs_fps={"tiktok": 30},
         obs_video_bitrate_kbps={"tiktok": 4000},
         obs_cpu_request="2",
-        # youtube runs the Nix build (flake.nix), released as nix-<version>
-        # beside the Dockerfile build's <version>; twitch stays on the latter.
-        obs_image_variant={"youtube": "nix"},
+        # both platforms run the Nix build (flake.nix), released as
+        # nix-<version> beside the Dockerfile build's <version>.
+        obs_image_variant={"twitch": "nix", "youtube": "nix"},
         music_share=True,
         priority_class="prod-stream",
         tailscale=True,
