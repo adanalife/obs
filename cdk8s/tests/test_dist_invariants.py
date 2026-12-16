@@ -336,76 +336,6 @@ def test_novnc_and_obs_server_stay_two_separate_ports(manifest: Path):
         )
 
 
-def _single_arch_image() -> str:
-    """The image reference `dev-image.yml` publishes, if that build is single-arch.
-
-    Read off the workflow for the same reason the ports come from
-    `contract.json`: the thing that makes `:main` unusable on arm64 is that one
-    `platforms:` line, so a test naming the tag itself would keep passing the day
-    the build goes multi-arch and the rule stops applying.
-    """
-    workflow = yaml.safe_load(
-        (REPO / ".github" / "workflows" / "dev-image.yml").read_text()
-    )
-    # A job calling infra's shared image.yml builds linux/amd64 only and pushes
-    # ghcr.io/adanalife/<image>:<tag> for each of its `tags` (default `main`).
-    callers = [
-        job.get("with", {})
-        for job in workflow["jobs"].values()
-        if str(job.get("uses", "")).split("@")[0].endswith("/image.yml")
-    ]
-    if callers:
-        assert len(callers) == 1, (
-            f"dev-image.yml calls image.yml more than once: {callers}"
-        )
-        tags = str(callers[0].get("tags", "main")).split()
-        assert len(tags) == 1, f"dev-image.yml pushes several tags: {tags}"
-        return f"ghcr.io/adanalife/{callers[0]['image']}:{tags[0]}"
-    builds = [
-        step["with"]
-        for job in workflow["jobs"].values()
-        for step in job["steps"]
-        if "with" in step and "platforms" in step.get("with", {})
-    ]
-    assert len(builds) == 1, f"dev-image.yml does not have exactly one build: {builds}"
-    build = builds[0]
-    platforms = [p.strip() for p in str(build["platforms"]).split(",") if p.strip()]
-    if len(platforms) > 1:
-        pytest.skip(f"dev-image.yml is multi-arch now ({platforms}); the rule is moot")
-    tags = [tag.strip() for tag in str(build["tags"]).splitlines() if tag.strip()]
-    assert len(tags) == 1, f"dev-image.yml pushes several tags: {tags}"
-    return tags[0]
-
-
-def test_no_k3d_env_deploys_the_single_arch_dev_tag():
-    """k3d runs on Apple silicon, and the dev image is built for amd64 only.
-
-    `dev-image.yml` publishes one tag from a `linux/amd64` build, so an env
-    pointed at it on an arm64 cluster fails to pull at all — `no match for
-    platform in manifest`, which is how `development` was found broken. Only the
-    release build is multi-arch, so those envs have to ride a release tag.
-    """
-    checked = []
-    for manifest in MANIFESTS:
-        docs = _docs(manifest)
-        # Same k3d tell as the music-claim invariant below: the LoadBalancer
-        # Service exists only on the envs with no minipc node under them.
-        if not any(
-            svc["spec"]["type"] == "LoadBalancer" for svc in _by_kind(docs, "Service")
-        ):
-            continue
-        checked.append(manifest.stem)
-        image = _obs_container(docs)["image"]
-        assert image != _single_arch_image(), (
-            f"{manifest.stem} runs on an arm64 k3d cluster but deploys "
-            f"{image}, which dev-image.yml builds for linux/amd64 only; "
-            "the pod cannot pull it"
-        )
-    assert checked, (
-        "no manifest looks like a k3d env, so this invariant checked nothing"
-    )
-
-
 def test_the_music_claim_is_mounted_exactly_where_its_sync_gate_runs():
     """Mount and PreSync gate are one decision, and neither belongs on k3d.
 
@@ -456,13 +386,12 @@ def test_the_music_claim_is_mounted_exactly_where_its_sync_gate_runs():
 def test_prod_obs_runs_an_immutable_tag_its_image_gate_probes(manifest: Path):
     """A prod OBS pulls IfNotPresent, so its tag must never move under it, and
     the PreSync gate must probe that same tag or a Recreate sync can tear the
-    live pod down onto an image that isn't built — a stream outage. A floating
-    variant tag (`:nix`) on prod breaks both at once.
+    live pod down onto an image that isn't built — a stream outage.
     """
     docs = _docs(manifest)
     image = _obs_container(docs)["image"]
     tag = image.rsplit(":", 1)[1]
-    assert re.fullmatch(r"(\w+-)?\d+\.\d+\.\d+", tag), f"{image} is not a release tag"
+    assert re.fullmatch(r"\d+\.\d+\.\d+", tag), f"{image} is not a release tag"
     gates = [
         j
         for j in _by_kind(docs, "Job")

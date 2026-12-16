@@ -21,7 +21,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify
 
-# Bake-time version files written by the OBS Dockerfile, matching the
+# Bake-time version files written by the image build (flake.nix), matching the
 # convention the Go services use (their /version reads VCS info from
 # the binary itself; we mirror via files).
 VERSION_FILE = Path("/etc/tripbot/version")
@@ -34,7 +34,7 @@ started_at = time.time()
 def _read_or_default(path: Path, default: str) -> str:
     """Best-effort file read — returns default if the file's missing.
 
-    Local docker builds without the /etc/tripbot/* bake step land here.
+    Running outside the image, with no /etc/tripbot/* files, lands here.
     """
     try:
         return path.read_text(encoding="utf-8").strip() or default
@@ -83,7 +83,7 @@ def main() -> None:
     """Run the Flask app under supervisord (foreground, no debug/reload).
 
     Binds to all interfaces inside the pod so the k8s Service can reach
-    it. Port matches the `EXPOSE 8080` directive in the OBS Dockerfile +
+    it. Port matches the image's ExposedPorts (flake.nix) +
     the cdk8s Service's obs-server port.
     """
     app.run(host="0.0.0.0", port=8080, debug=False, use_reloader=False)

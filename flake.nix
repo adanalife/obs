@@ -81,8 +81,8 @@
             files = /etc/supervisor/conf.d/*.conf
           '';
 
-          # The same paths the Dockerfiles lay out, so entrypoint.sh, the start
-          # scripts and tripbot's absolute asset paths hold for either image.
+          # The fixed paths entrypoint.sh, the start scripts and tripbot's
+          # absolute asset paths expect.
           root = pkgs.runCommand "obs-root" { } ''
             mkdir -p $out/opt/obs/bin $out/opt/obs/venv $out/opt/tripbot/assets/carhum \
                      $out/etc/supervisor/conf.d $out/etc/tripbot $out/run
@@ -112,7 +112,7 @@
             cp ${carhum}/*.flac $out/opt/tripbot/assets/carhum/
 
             # OBS_VERSION is the release version on tag builds (read under
-            # --impure, as nix-image.yml builds); the commit otherwise.
+            # --impure, as image.yml builds); the commit otherwise.
             echo ${
               let v = builtins.getEnv "OBS_VERSION"; in
               if v != "" then v else self.shortRev or self.dirtyShortRev or "dev"
@@ -123,7 +123,7 @@
         in
         pkgs.dockerTools.streamLayeredImage {
           name = "obs";
-          tag = "nix";
+          tag = "dev";
           contents = [
             root
             pkgs.dockerTools.usrBinEnv
