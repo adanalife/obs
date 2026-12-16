@@ -151,9 +151,9 @@ ENVS: dict[str, EnvConfig] = {
         # is what two live streams nearly fill.
         obs_vaapi_ffmpeg_opts={"youtube": "low_power=1"},
         obs_cpu_request="2",
-        # youtube runs the Nix build (flake.nix), released as nix-<version>
-        # beside the Dockerfile build's <version>; twitch stays on the latter.
-        obs_image_variant={"youtube": "nix"},
+        # both platforms run the Nix build (flake.nix), released as
+        # nix-<version> beside the Dockerfile build's <version>.
+        obs_image_variant={"twitch": "nix", "youtube": "nix"},
         music_share=True,
         priority_class="prod-stream",
         tailscale=True,
