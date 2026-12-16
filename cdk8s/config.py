@@ -74,11 +74,6 @@ class EnvConfig:
     # without it and entrypoint.sh falls back to the carhum bed if asked for the
     # album anyway.
     music_share: bool = False
-    # Per-platform build of the image, for running one instance on another build
-    # ({} = every platform on the Dockerfile build). "nix" is the only other
-    # build: the floating :nix tag on a floating env, nix-<pin> on a pinned one,
-    # so the pull policy and the PreSync image gate hold either way.
-    obs_image_variant: dict[str, str] = dataclasses.field(default_factory=dict)
     priority_class: str = ""  # prod-stream on prod; "" elsewhere
     tailscale: bool = False  # emit the tailscale Ingress alongside the traefik one
 
@@ -96,16 +91,6 @@ class EnvConfig:
         brand-new version whose image isn't built yet — the case the PreSync
         image gate guards."""
         return component in _versions().get(self.name, {})
-
-    def obs_tag_for(self, platform: str) -> str:
-        """The obs image tag `platform` runs: tag_for("obs"), or its variant's
-        tag — `<variant>-<pin>` when pinned (immutable, as release builds push
-        it), the bare floating `<variant>` otherwise."""
-        tag = self.tag_for("obs")
-        variant = self.obs_image_variant.get(platform)
-        if not variant:
-            return tag
-        return f"{variant}-{tag}" if self.is_pinned("obs") else variant
 
 
 ENVS: dict[str, EnvConfig] = {
@@ -144,9 +129,6 @@ ENVS: dict[str, EnvConfig] = {
         obs_fps={"tiktok": 30},
         obs_video_bitrate_kbps={"tiktok": 4000},
         obs_cpu_request="2",
-        # both platforms run the Nix build (flake.nix), released as
-        # nix-<version> beside the Dockerfile build's <version>.
-        obs_image_variant={"twitch": "nix", "youtube": "nix"},
         music_share=True,
         priority_class="prod-stream",
         tailscale=True,
@@ -179,10 +161,6 @@ ENVS: dict[str, EnvConfig] = {
             "tiktok": 4000
         },  # known-good; 6000 plays back black on TikTok — see prod note
         obs_cpu_request="200m",
-        # twitch runs the Nix build of the image (flake.nix, published as :nix
-        # by nix-image.yml), so it meets the iGPU, VAAPI and real overlays
-        # beside the Dockerfile build the other platforms run.
-        obs_image_variant={"twitch": "nix"},
         music_share=True,
         tailscale=True,
     ),
@@ -190,10 +168,10 @@ ENVS: dict[str, EnvConfig] = {
         name="development",
         namespace="development",
         cluster="k3d",
-        # The k3d cluster runs on Dana's Apple-silicon laptop, and :main is
-        # amd64-only (dev-image.yml builds one arch, for the amd64 minipc that
-        # serves prod and stage). :latest is the multi-arch release manifest, so
-        # it has an arm64 layer — at the cost of lagging main by a release.
+        # The k3d cluster runs on Dana's Apple-silicon laptop; every tag
+        # image.yml publishes is multi-arch, so it pulls the arm64 layer.
+        # :latest (the newest release) rather than :main keeps it on a build
+        # prod has run.
         image_tag="latest",
         dns_base="dev.whereisdana.today",
         platforms=("twitch",),

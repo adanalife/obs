@@ -31,8 +31,7 @@ CONFIG_HASH_ANNOTATION = "adanalife.dev/config-hash"
 CRANE_IMAGE = "gcr.io/go-containerregistry/crane:v0.21.7"
 
 # The volume gate runs `true` — the mount is the whole assertion, so any image
-# does. Reuses the ubuntu mirror the Dockerfile's carhum stage already pulls
-# rather than introducing a second base to keep current.
+# does; the fleet's ubuntu mirror (never Docker Hub).
 VOLUME_GATE_IMAGE = "ghcr.io/adanalife/mirror/ubuntu:24.04"
 
 # How long the onscreens wait tolerates an unready backend before starting OBS
@@ -419,7 +418,7 @@ class ObsInstance(Construct):
             requests["gpu.intel.com/i915"] = "1"
             limits["gpu.intel.com/i915"] = "1"
 
-        image_ref = f"{IMAGE}:{env.obs_tag_for(platform)}"
+        image_ref = f"{IMAGE}:{env.tag_for('obs')}"
         container = {
             "name": "obs",
             "image": image_ref,

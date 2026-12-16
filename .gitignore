@@ -7,7 +7,7 @@ secret.env
 .env.local
 
 # carhum render output — the FLAC variants are generated at image-build time by
-# the Dockerfile's `carhum` stage, never committed (see carhum/render-variants.sh).
+# flake.nix's `carhum` derivation, never committed (see carhum/render-variants.sh).
 carhum/out/
 
 # Python (cdk8s authoring layer only — cdk8s/dist/ IS committed + golden-gated).

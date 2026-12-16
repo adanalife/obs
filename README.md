@@ -42,9 +42,7 @@ processes:
 
 | Path | What |
 | --- | --- |
-| `Dockerfile` | amd64 image (OBS from the obsproject PPA) |
-| `Dockerfile.arm64` | arm64 image (OBS from source, via the CEF base below) |
-| `Dockerfile.arm64-base` | the arm64 CEF compile base → `ghcr.io/adanalife/obs-cef-base` |
+| `flake.nix` | the image, built from nixpkgs for amd64 and arm64 (OBS and its graphics stack from `nixos-unstable`, the rest from the stable branch; `flake.lock` pins both, bumped weekly by Dependabot) |
 | `config/` | OBS scene + profile templates (`*.tmpl` rendered by `entrypoint.sh`) |
 | `script/` | in-image startup scripts (sway, wayvnc, noVNC, obs-server) |
 | `scripts/` | repo tooling, not baked into the image (`check-changelog-fragment.sh`, the pre-push changelog guard; `number-fragments.sh`, which numbers fragments at release) — note the near-identical name to `script/` above |
@@ -57,12 +55,11 @@ processes:
 
 ## Build & smoke-test locally
 
-Needs Docker running.
+Needs Docker running; Nix runs inside a container, so the host needs no Nix.
 
 ```sh
-task image:build          # amd64 image → obs:dev
+task image:build          # the image for Docker's own arch → obs:dev
 task image:smoke          # build, run (no STREAM_KEY), wait for the healthcheck
-task image:build:arm64    # arm64 image (pulls ghcr.io/adanalife/obs-cef-base)
 task carhum:render        # render the FLAC variants into carhum/out/ (numpy/scipy/ffmpeg)
 ```
 
@@ -94,7 +91,7 @@ other:
 | Contract | Here | In tripbot |
 | --- | --- | --- |
 | Source name | `Background Audio` in `config/Tripbot.json.tmpl` | `BackgroundAudioInputName` |
-| Car-hum variants | `carhum/render-variants.sh` + the Dockerfiles' `COPY` | the `Voicings` list in `pkg/obs/beds` |
+| Car-hum variants | `carhum/render-variants.sh` + the `carhum` derivation in `flake.nix` | the `Voicings` list in `pkg/obs/beds` |
 | Bed names + paths | `set_background_audio` in `script/background-audio.sh` | the bed registry in `pkg/obs/beds` |
 
 (Same shape as the eventbus contracts shared with tripbot-console.)
@@ -106,16 +103,13 @@ Trunk-based `main` + [release-please](https://github.com/googleapis/release-plea
 1. Feature PRs target `main` (squash-merge, conventional title); each adds a
    fragment (`task changelog:add TYPE=<type> MSG="…"` — no PR number needed, the release
    numbers it from the squash commit) or carries the `skip-changelog` label.
-2. `dev-image.yml` floats `ghcr.io/adanalife/obs:main` (amd64) on every main
-   push — what stage deploys.
+2. `image.yml` floats `ghcr.io/adanalife/obs:main` on every main push — what
+   stage deploys.
 3. `release-please.yml` maintains a standing release PR that bumps the version +
    the prod pin (`cdk8s/versions.yaml`) from the conventional commits, numbers and
    collates the `changelog.d/` fragments into `CHANGELOG.md`, and re-synths `cdk8s/dist/`
    on the PR branch.
 4. **To ship: squash-merge the release PR.** That tags `vX.Y.Z`, creates the
-   GitHub Release, and the tag fires `release.yml` to build the multi-arch image
-   to GHCR. No manual version/changelog steps — the version follows from the commit
+   GitHub Release, and the tag fires `image.yml` to publish `:<version>` and
+   `:latest` to GHCR. No manual version/changelog steps — the version follows from the commit
    types (`feat:` → minor, `fix:` → patch, `feat!:`/`BREAKING CHANGE` → major).
-
-The arm64 CEF base (`Dockerfile.arm64-base`) is rebuilt only when it changes, by
-`obs-base.yml` (a ~90-min compile) — see that workflow's header.

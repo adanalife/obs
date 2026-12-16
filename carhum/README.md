@@ -21,8 +21,8 @@ seed (reproducible builds), then encodes each WAV to FLAC:
 task carhum:render          # from the repo root → carhum/out/
 ```
 
-- The variant names + count are a contract shared with the `carhum` builder
-  stage in `Dockerfile{,.arm64}` and the `Voicings` list in tripbot's
+- The variant names + count are a contract shared with the `carhum`
+  derivation in `flake.nix` and the `Voicings` list in tripbot's
   `pkg/obs/beds` — keep all three in sync (see the main README). A name
   dropped here is a path tripbot still offers and OBS cannot open, which is
   silence.

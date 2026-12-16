@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Render the car-sound variant set to seamless-looping FLACs.
 #
-# Runs at Docker BUILD time (the obs image's `carhum` builder stage), never at
-# runtime — generating in a throwaway stage keeps numpy/scipy out of the final
+# Runs at image BUILD time (the `carhum` derivation in flake.nix), never at
+# runtime — generating in its own derivation keeps numpy/scipy out of the final
 # image while still shipping procedurally-generated (not git-committed) audio.
 # Needs python3 with numpy+scipy importable and ffmpeg on PATH.
 #
