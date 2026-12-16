@@ -51,8 +51,7 @@ class EnvConfig:
     # Platforms whose stream-key ExternalSecret is emitted (the live streamer).
     obs_streaming: tuple[str, ...] = ()
 
-    gpu: bool = False  # node has the Intel iGPU (request gpu.intel.com/i915)
-    obs_gpu: bool = True  # OBS claims the iGPU (gated on gpu and obs_gpu)
+    gpu: bool = False  # node has the Intel iGPU; OBS claims it (gpu.intel.com/i915)
     obs_encoder: str = "obs_x264"  # ffmpeg_vaapi_tex on GPU envs
     obs_quality: str = "low"  # low | high
     # Per-platform video bitrate override, kbps ({} = the preset's value,
@@ -75,10 +74,12 @@ class EnvConfig:
     # without it and entrypoint.sh falls back to the carhum bed if asked for the
     # album anyway.
     music_share: bool = False
+    # Per-platform build of the image, for running one instance on another build
+    # ({} = every platform on the Dockerfile build). "nix" is the only other
+    # build: the floating :nix tag on a floating env, nix-<pin> on a pinned one,
+    # so the pull policy and the PreSync image gate hold either way.
+    obs_image_variant: dict[str, str] = dataclasses.field(default_factory=dict)
     priority_class: str = ""  # prod-stream on prod; "" elsewhere
-    prefer_rpi5: bool = (
-        False  # bias to the rpi5 worker (only when OBS is software-encoded)
-    )
     tailscale: bool = False  # emit the tailscale Ingress alongside the traefik one
 
     def tag_for(self, component: str) -> str:
@@ -95,6 +96,16 @@ class EnvConfig:
         brand-new version whose image isn't built yet — the case the PreSync
         image gate guards."""
         return component in _versions().get(self.name, {})
+
+    def obs_tag_for(self, platform: str) -> str:
+        """The obs image tag `platform` runs: tag_for("obs"), or its variant's
+        tag — `<variant>-<pin>` when pinned (immutable, as release builds push
+        it), the bare floating `<variant>` otherwise."""
+        tag = self.tag_for("obs")
+        variant = self.obs_image_variant.get(platform)
+        if not variant:
+            return tag
+        return f"{variant}-{tag}" if self.is_pinned("obs") else variant
 
 
 ENVS: dict[str, EnvConfig] = {
@@ -123,7 +134,6 @@ ENVS: dict[str, EnvConfig] = {
         platforms=SUPPORTED_PLATFORMS,
         obs_streaming=("twitch", "youtube", "facebook", "tiktok"),
         gpu=True,
-        obs_gpu=True,
         obs_encoder="ffmpeg_vaapi_tex",
         obs_quality="high",
         # tiktok runs the high preset's 1080p at 30fps and 4000 kbps. TikTok
@@ -134,6 +144,9 @@ ENVS: dict[str, EnvConfig] = {
         obs_fps={"tiktok": 30},
         obs_video_bitrate_kbps={"tiktok": 4000},
         obs_cpu_request="2",
+        # youtube runs the Nix build (flake.nix), released as nix-<version>
+        # beside the Dockerfile build's <version>; twitch stays on the latter.
+        obs_image_variant={"youtube": "nix"},
         music_share=True,
         priority_class="prod-stream",
         tailscale=True,
@@ -157,7 +170,6 @@ ENVS: dict[str, EnvConfig] = {
         platforms=SUPPORTED_PLATFORMS,
         obs_streaming=("facebook", "tiktok"),
         gpu=True,
-        obs_gpu=True,
         obs_encoder="ffmpeg_vaapi_tex",
         # 720p30 so a rehearsal scale-up here never costs prod's live encoders
         # an iGPU slot — the minipc's budget is two.
@@ -167,8 +179,11 @@ ENVS: dict[str, EnvConfig] = {
             "tiktok": 4000
         },  # known-good; 6000 plays back black on TikTok — see prod note
         obs_cpu_request="200m",
+        # twitch runs the Nix build of the image (flake.nix, published as :nix
+        # by nix-image.yml), so it meets the iGPU, VAAPI and real overlays
+        # beside the Dockerfile build the other platforms run.
+        obs_image_variant={"twitch": "nix"},
         music_share=True,
-        prefer_rpi5=True,
         tailscale=True,
     ),
     "development": EnvConfig(

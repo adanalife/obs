@@ -13,6 +13,83 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.20.0] — 2026-12-14
+
+### Changed
+
+- YouTube's prod OBS runs the Nix build of the image, published as `nix-<version>` with each release. ([#229](https://github.com/adanalife/obs/pull/229))
+
+## [v2.19.1] — 2026-12-12
+
+### Fixed
+
+- obs-browser-refresh checks every browser source even when one fails, logging the failure and exiting non-zero at the end, instead of stopping at the first error. ([#226](https://github.com/adanalife/obs/pull/226))
+
+## [v2.19.0] — 2026-12-10
+
+### Added
+
+- An experimental Nix build of the image (`task image:build:nix`): the same layout and entrypoint assembled from nixpkgs with no base distro, one definition for amd64 and arm64. CI publishes it as `:nix`, and stage's twitch instance runs it. ([#217](https://github.com/adanalife/obs/pull/217))
+
+### Fixed
+
+- obs-browser-refresh retries a reload that OBS refused or timed out on at the next run, instead of counting it as done (which left a blank source alone for an hour and an error page up for good). ([#225](https://github.com/adanalife/obs/pull/225))
+
+## [v2.18.2] — 2026-12-04
+
+### Fixed
+
+- The arm64 image builds again: its runtime stage stays on Ubuntu 24.04, whose libraries the arm64 OBS build links against. ([#221](https://github.com/adanalife/obs/pull/221))
+
+## [v2.18.1] — 2026-12-04
+
+### Fixed
+
+- Browser sources don't draw a scrollbar over the stream when their page fails to load; an error such as a 404 shows as plain text. ([#218](https://github.com/adanalife/obs/pull/218))
+- The browser-source refresher reloads a source whose page failed to load (a 404, a refused connection) once its URL answers again, instead of leaving the error page on stream. ([#219](https://github.com/adanalife/obs/pull/219))
+
+### CI / Tooling
+
+- Tests pin the reload memory `obs-browser-refresh` keeps between runs (saved after a partial failure, untouched by `--all`). ([#214](https://github.com/adanalife/obs/pull/214))
+- Tests pin the scene preview's framing proxy and its skip of hidden items. ([#214](https://github.com/adanalife/obs/pull/214))
+
+## [v2.18.0] — 2026-11-27
+
+### Added
+
+- A `Weather` browser source at the top-left of the Main scene, showing the clip's conditions icon and temperature from the tripbot weather onscreen. ([#200](https://github.com/adanalife/obs/pull/200))
+- `bin/obs-browser-refresh --all` reloads every browser source whatever it is showing, for a page that renders but is stale. ([#204](https://github.com/adanalife/obs/pull/204))
+- A `Minimap` browser source at the lower right of the Main scene, showing the tripbot minimap onscreen: a map of the lower 48 with a dot where the van is. ([#210](https://github.com/adanalife/obs/pull/210))
+- `task scene:preview` lays the Main scene out in a browser — every overlay at its scene position over a dashcam still — so a placement can be judged without running OBS. ([#212](https://github.com/adanalife/obs/pull/212))
+
+### Fixed
+
+- The browser-source refresh no longer respawns an overlay that is blank by design every five minutes: a source still blank after its reload is left alone until it shows content again, or an hour has passed. ([#204](https://github.com/adanalife/obs/pull/204))
+- The arm64 image declares obs-server's port 8080, as the amd64 image does. ([#207](https://github.com/adanalife/obs/pull/207))
+- A browser-source reload cut off by its 60-second limit puts the overlay's URL back instead of leaving it on about:blank. ([#211](https://github.com/adanalife/obs/pull/211))
+
+### CI / Tooling
+
+- The test suite's total coverage posts as a `coverage` commit status on every push to main. ([#203](https://github.com/adanalife/obs/pull/203))
+- The post-merge cdk8s sync check also runs when `platforms.json` changes, which the synth reads. ([#205](https://github.com/adanalife/obs/pull/205))
+- The test workflow no longer re-runs on a release tag, whose commit it already tested on `main`. ([#206](https://github.com/adanalife/obs/pull/206))
+
+## [v2.17.1] — 2026-11-16
+
+### Removed
+
+- obs-server no longer serves `POST /admin/shutdown`. Nothing has called it since the admin panel's "restart OBS" button was retired, and it let any in-cluster pod end the stream with one unauthenticated request. `/health/ready` and `/version` are the whole server now. ([#193](https://github.com/adanalife/obs/pull/193))
+- The cdk8s config no longer carries `prefer_rpi5` or the rpi5 affinity and toleration helpers, and `obs_gpu` folds into `gpu`. The rpi5 bias only applied to a software-encoded OBS, and every env that set it also claims the iGPU, so it never reached a manifest; `dist/` is byte-identical. ([#194](https://github.com/adanalife/obs/pull/194))
+- Drop the `--disable-shutdown-check` argument from the OBS launch: OBS 32 no longer parses it, and the healthcheck is what recovers from the crash dialog. ([#197](https://github.com/adanalife/obs/pull/197))
+
+### CI / Tooling
+
+- The background-audio check covers an Opus-only album and an album folder holding only cover art. ([#196](https://github.com/adanalife/obs/pull/196))
+
+### Misc
+
+- `bin/obs-scene-check` reads the expected scene only from the file the entrypoint writes; the `OBS_EXPECTED_SCENE` override, which only the tests set, is gone. ([#195](https://github.com/adanalife/obs/pull/195))
+
 ## [v2.17.0] — 2026-10-28
 
 ### Added

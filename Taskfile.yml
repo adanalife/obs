@@ -26,6 +26,17 @@ tasks:
     cmds:
       - docker build -f Dockerfile.arm64 --build-arg VERSION={{.VERSION}} --build-arg SHA={{.SHA}} -t obs:dev-arm64 .
 
+  # Nix runs inside a container, so the host needs only Docker. The image is
+  # built for the Docker VM's own architecture; the obs-nix-store volume keeps
+  # the downloaded store between builds.
+  image:build:nix:
+    desc: Build the Nix image (flake.nix, no base distro) and load it as obs:nix
+    cmds:
+      - |
+        docker run --rm -v obs-nix-store:/nix -v "{{.ROOT_DIR}}:/src:ro" nixos/nix sh -c '
+          $(nix --extra-experimental-features "nix-command flakes" build path:/src --no-link --print-out-paths)
+        ' | docker load
+
   image:smoke:
     desc: Build the amd64 image, run it (no STREAM_KEY), and wait for the healthcheck
     cmds:
@@ -52,6 +63,11 @@ tasks:
     desc: Assert every background-audio bed writes the right settings onto the scene (bash + jq, no image build)
     cmds:
       - bash scripts/check-background-audio.sh
+
+  scene:preview:
+    desc: Serve the Main scene laid out in a browser, no OBS needed (ONSCREENS_URL_BASE=the overlay server, DASHCAM_STILL=a frame, PORT=8089)
+    cmds:
+      - bin/obs-scene-preview
 
   # contract.json is the canonical service-name/port/env-key vocabulary, owned
   # by tripbot (generated from its pkg/contract Go constants) and synced into

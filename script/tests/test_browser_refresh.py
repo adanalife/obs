@@ -9,8 +9,12 @@ from __future__ import annotations
 import base64
 import importlib.machinery
 import importlib.util
+import json
 import pathlib
 import struct
+import sys
+import time
+import types
 
 import pytest
 
@@ -19,6 +23,13 @@ loader = importlib.machinery.SourceFileLoader("obs_browser_refresh", str(SCRIPT)
 spec = importlib.util.spec_from_loader(loader.name, loader)
 refresh = importlib.util.module_from_spec(spec)
 loader.exec_module(refresh)
+
+
+@pytest.fixture(autouse=True)
+def _urls_answer(monkeypatch):
+    """Every source's url answers unless a test says otherwise, so no test
+    reaches the network."""
+    monkeypatch.setattr(refresh, "url_ok", lambda url: True)
 
 
 def bmp(pixels: list[bytes], width: int, bpp: int) -> bytes:
@@ -197,3 +208,281 @@ def test_an_interrupted_gap_still_restores_the_url():
         {"url": "http://onscreens/right"},
         True,
     )
+
+
+# --- reloads: a source that stays blank after its reload is left alone ---
+
+
+def test_a_source_still_blank_after_its_reload_is_not_reloaded_again():
+    # An overlay between shows is blank by design; a fresh renderer every
+    # cycle is 288 respawns a day for a page that is working.
+    client, reloads, clock = _scene(), {}, [1000.0]
+    run = lambda: refresh.refresh_blank(  # noqa: E731
+        client, sleep=client.sleep, reloads=reloads, now=lambda: clock[0]
+    )
+    assert run() == (2, 1)
+    clock[0] += refresh.RETRY_S - 1
+    assert run() == (2, 0)
+    assert reloads == {"right rotating": 1000.0}
+
+
+def test_a_still_blank_source_is_retried_once_the_wait_has_passed():
+    # The first reload may have landed while the page was unreachable.
+    client, reloads = _scene(), {"right rotating": 1000.0}
+    assert refresh.refresh_blank(
+        client,
+        sleep=client.sleep,
+        reloads=reloads,
+        now=lambda: 1000.0 + refresh.RETRY_S,
+    ) == (2, 1)
+    assert reloads == {"right rotating": 1000.0 + refresh.RETRY_S}
+
+
+def test_content_forgets_the_reload_so_the_next_blank_frame_reloads_at_once():
+    client, reloads = _scene(), {"right rotating": 1000.0}
+    args = {"sleep": client.sleep, "reloads": reloads, "now": lambda: 1001.0}
+    client.frames["right rotating"] = LIT
+    assert refresh.refresh_blank(client, **args) == (2, 0)
+    assert reloads == {}
+    client.frames["right rotating"] = BLANK
+    assert refresh.refresh_blank(client, **args) == (2, 1)
+
+
+def test_load_reloads_reads_what_was_saved_and_shrugs_off_a_bad_file(tmp_path):
+    path = tmp_path / "state.json"
+    assert refresh.load_reloads(path) == {}
+    path.write_text('{"GPS": 12.5}')
+    assert refresh.load_reloads(path) == {"GPS": 12.5}
+    path.write_text("[1, 2")
+    assert refresh.load_reloads(path) == {}
+    path.write_text("[1, 2]")
+    assert refresh.load_reloads(path) == {}
+
+
+def test_force_reloads_every_source_unseen_and_remembers_nothing():
+    # The by-hand run: a page that renders but is stale screenshots as
+    # content, so judging frames would pass it by.
+    client, reloads = _scene(), {"right rotating": 1000.0}
+    assert refresh.refresh_blank(
+        client, sleep=client.sleep, reloads=reloads, force=True
+    ) == (2, 2)
+    assert not [c for c in client.calls if c[0] == "shot"]
+    assert [c[1] for c in client.calls if c[0] == "write"] == [
+        "left rotating",
+        "left rotating",
+        "right rotating",
+        "right rotating",
+    ]
+    assert reloads == {"right rotating": 1000.0}
+
+
+# --- failing: an error page isn't blank, so its url's recovery reloads it ---
+
+
+def test_a_failing_url_is_remembered_and_left_alone():
+    # Reloading onto a 404 would only load the 404 again.
+    client, failing = _scene(), {}
+    assert refresh.refresh_blank(
+        client,
+        sleep=client.sleep,
+        failing=failing,
+        now=lambda: 1000.0,
+        probe=lambda url: url != "http://onscreens/right",
+    ) == (2, 0)
+    assert failing == {"right rotating": 1000.0}
+    assert ("shot", "right rotating") not in client.calls
+
+
+def test_a_recovered_url_reloads_its_source_even_with_content_on_it():
+    # The 404 text is content: the screenshot alone would leave it up forever.
+    client, failing = _scene(), {"left rotating": 1000.0}
+    assert refresh.refresh_blank(
+        client, sleep=client.sleep, failing=failing, probe=lambda url: True
+    ) == (2, 2)
+    assert failing == {}
+    assert ("shot", "left rotating") not in client.calls
+    assert [c[1] for c in _writes(client)][:2] == ["left rotating"] * 2
+
+
+class _Refusing(_Client):
+    """A scene whose every write fails, as a websocket that times out would."""
+
+    def set_input_settings(self, name, settings, overlay):
+        raise OSError("websocket timed out")
+
+
+@pytest.mark.parametrize(
+    "frame, failing",
+    [(BLANK, {}), (LIT, {"left rotating": 1000.0})],
+    ids=["blank", "recovered"],
+)
+def test_a_swap_that_fails_is_owed_to_the_next_run(frame, failing):
+    # Remembering the reload before it lands would leave a blank source alone
+    # for RETRY_S, and an error page up for good.
+    urls = {"left rotating": "http://onscreens/left"}
+    scene = [("left rotating", "browser_source")], urls, {"left rotating": frame}
+    reloads, was_failing = {}, dict(failing)
+    with pytest.raises(RuntimeError):
+        refresh.refresh_blank(_Refusing(*scene), reloads=reloads, failing=failing)
+    assert (reloads, failing) == ({}, was_failing)
+
+    client = _Client(*scene)
+    assert refresh.refresh_blank(
+        client, sleep=client.sleep, reloads=reloads, failing=failing
+    ) == (1, 1)
+    assert len(_writes(client)) == 2
+
+
+def test_url_ok_reads_the_status_and_shrugs_off_an_unreachable_host():
+    import http.server
+    import threading
+
+    class _Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            self.send_response(200 if self.path == "/ok" else 404)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        url_ok = loader_url_ok()
+        assert url_ok(f"{base}/ok")
+        assert not url_ok(f"{base}/weather")
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert not url_ok(base)  # closed now: refused
+    assert not url_ok("not a url")
+
+
+def loader_url_ok():
+    """The real url_ok, from under the autouse stub."""
+    fresh = importlib.util.module_from_spec(spec)
+    loader.exec_module(fresh)
+    return fresh.url_ok
+
+
+# --- main: what one run leaves behind for the next ---
+
+
+class _Flaky(_Client):
+    """A scene whose named source fails its screenshot, as a dropped websocket would."""
+
+    broken = "right rotating"
+
+    def get_source_screenshot(self, name, *args):
+        if name == self.broken:
+            raise OSError("websocket closed")
+        return super().get_source_screenshot(name, *args)
+
+
+def test_a_failing_source_does_not_stop_the_sources_after_it(capsys):
+    client = _Flaky(
+        inputs=[
+            ("right rotating", "browser_source"),
+            ("left rotating", "browser_source"),
+        ],
+        urls={
+            "left rotating": "http://onscreens/left",
+            "right rotating": "http://onscreens/right",
+        },
+        frames={"left rotating": BLANK, "right rotating": BLANK},
+    )
+    reloads = {}
+    with pytest.raises(RuntimeError, match="right rotating"):
+        refresh.refresh_blank(
+            client, sleep=client.sleep, reloads=reloads, probe=lambda u: True
+        )
+    assert list(reloads) == ["left rotating"]
+    assert {c[1] for c in _writes(client)} == {"left rotating"}
+    assert "websocket closed" in capsys.readouterr().err
+
+
+@pytest.fixture
+def run_main(monkeypatch, tmp_path):
+    """Runs main() against a scene client, with the reload memory in tmp_path
+    and no real gap between the two writes of a swap."""
+    state = tmp_path / "reloads.json"
+    monkeypatch.setattr(refresh, "STATE_PATH", str(state))
+    monkeypatch.setattr(refresh, "FAILING_PATH", str(tmp_path / "failing.json"))
+    # load_reloads binds the path as its default, so the read is pointed there too.
+    monkeypatch.setattr(refresh.load_reloads, "__defaults__", (str(state),))
+    monkeypatch.setattr(refresh, "RELOAD_GAP_S", 0)
+
+    def run(client, *argv):
+        class _Connected:
+            def __init__(self, **kwargs):
+                pass
+
+            def __enter__(self):
+                return client
+
+            def __exit__(self, *exc):
+                return False
+
+        monkeypatch.setitem(
+            sys.modules, "obsws_python", types.SimpleNamespace(ReqClient=_Connected)
+        )
+        monkeypatch.setattr(sys, "argv", ["obs-browser-refresh", *argv])
+        return refresh.main()
+
+    run.state = state
+    return run
+
+
+def _writes(client):
+    return [c for c in client.calls if c[0] == "write"]
+
+
+def test_the_next_run_remembers_what_this_one_reloaded(run_main):
+    # Each cycle is a fresh process, so the once-only reload holds only if one
+    # run saves its reloads and the next one reads them back.
+    first, second = _scene(), _scene()
+    assert run_main(first) == 0
+    assert len(_writes(first)) == 2
+    assert list(json.loads(run_main.state.read_text())) == ["right rotating"]
+    assert run_main(second) == 0
+    assert _writes(second) == []
+
+
+def test_a_run_that_fails_partway_still_saves_the_reloads_it_made(run_main):
+    client = _Flaky(
+        inputs=[
+            ("left rotating", "browser_source"),
+            ("right rotating", "browser_source"),
+        ],
+        urls={
+            "left rotating": "http://onscreens/left",
+            "right rotating": "http://onscreens/right",
+        },
+        frames={"left rotating": BLANK, "right rotating": BLANK},
+    )
+    assert run_main(client) == 1
+    assert len(_writes(client)) == 2
+    assert list(json.loads(run_main.state.read_text())) == ["left rotating"]
+
+
+def test_all_reloads_every_source_and_leaves_the_saved_reloads_alone(run_main):
+    saved = json.dumps({"right rotating": time.time()})
+    run_main.state.write_text(saved)
+    client = _scene()
+    assert run_main(client, "--all") == 0
+    assert len(_writes(client)) == 4
+    assert run_main.state.read_text() == saved
+
+
+def test_a_failure_seen_by_one_run_is_reloaded_by_the_run_that_sees_it_recover(
+    run_main, monkeypatch
+):
+    monkeypatch.setattr(refresh, "url_ok", lambda url: not url.endswith("left"))
+    first = _scene()
+    assert run_main(first) == 0
+    assert "left rotating" not in [c[1] for c in _writes(first)]
+    monkeypatch.setattr(refresh, "url_ok", lambda url: True)
+    second = _scene()
+    assert run_main(second) == 0
+    assert "left rotating" in [c[1] for c in _writes(second)]

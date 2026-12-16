@@ -6,6 +6,10 @@
 # screenshots every browser_source and respawns the renderer of any that
 # shows a blank frame — a crashed CEF page, or one that loaded before
 # onscreens-server was up. Sources with content on them are left alone.
+# A source that stays blank after its reload (an overlay between shows) is
+# left alone too, until it shows content again or an hour has passed.
+# A source whose url failed (a 404, a refused connection) is reloaded once
+# the url answers again, since the error page it loaded isn't blank.
 #
 # Connects via obs-websocket on localhost:4455, so it depends on OBS being
 # up and listening. A cycle that can't reach it (OBS not up yet, or
@@ -16,8 +20,11 @@ set -euo pipefail
 # loading isn't mistaken for a dead one; after that, every five minutes.
 sleep 120
 while :; do
+  # SIGINT, not timeout's default SIGTERM: Python unwinds on it, so a run cut
+  # off mid-reload still puts the source's url back instead of leaving the
+  # overlay on about:blank. -k is the backstop if that restore hangs too.
   OBS_WEBSOCKET_HOST=localhost OBS_WEBSOCKET_PORT=4455 \
-    timeout 60 /opt/obs/venv/bin/python /opt/obs/bin/obs-browser-refresh \
+    timeout -s INT -k 15 60 /opt/obs/venv/bin/python /opt/obs/bin/obs-browser-refresh \
     || echo "[browser-refresh] failed (will retry next cycle)" >&2
   sleep 300
 done

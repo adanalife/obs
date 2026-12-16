@@ -34,11 +34,9 @@ OBS_SERVER_PORT: int = json.loads((REPO / "contract.json").read_text())["ports"]
 MANIFESTS = sorted(DIST.glob("*-obs-*.k8s.yaml"))
 
 # The hardware-encoder plumbing: the env that selects VAAPI, the resource the
-# Intel device plugin hands out for it, and the rpi5 worker that has neither.
+# Intel device plugin hands out for it.
 VAAPI_ENCODER = "ffmpeg_vaapi_tex"
 IGPU_RESOURCE = "gpu.intel.com/i915"
-RPI5_BOARD_LABEL = "dana.lol/board"
-RPI5_TAINT_KEY = "dana.lol/rpi5"
 
 
 def _music_dir() -> str:
@@ -123,18 +121,17 @@ def test_there_are_manifests_to_check():
 def test_ingresses_publish_only_novnc(manifest: Path):
     """No Ingress may reach anything but noVNC — obs-server especially.
 
-    obs-server serves `POST /admin/shutdown`, which SIGTERMs supervisord and so
-    restarts the container feeding the live stream. It is unauthenticated, because
-    it is reached in-namespace by the console's Service. Pointing an Ingress at it
-    — by switching a port name, or by numbering the wrong port — would publish a
-    "stop the stream" button on a public hostname, and the change would read as a
-    one-word diff. noVNC is behind the same Ingress class but is the surface the
-    Ingress exists for.
+    obs-server is unauthenticated, because it is reached in-namespace by the
+    console's Service; it is an internal surface, and any route added to it
+    later inherits that assumption. Pointing an Ingress at it — by switching a
+    port name, or by numbering the wrong port — would publish it on a public
+    hostname, and the change would read as a one-word diff. noVNC is behind the
+    same Ingress class but is the surface the Ingress exists for.
     """
     for ing_name, port in _backend_ports(_docs(manifest)):
         assert port != OBS_SERVER_PORT, (
-            f"{ing_name} publishes obs-server ({port}) — that exposes "
-            "POST /admin/shutdown, which restarts the streaming container"
+            f"{ing_name} publishes obs-server ({port}), an unauthenticated "
+            "in-namespace surface"
         )
         assert port == NOVNC_PORT, (
             f"{ing_name} publishes port {port}; only noVNC ({NOVNC_PORT}) "
@@ -307,26 +304,6 @@ def test_the_encoder_and_the_igpu_claim_agree(manifest: Path):
 
 
 @pytest.mark.parametrize("manifest", MANIFESTS, ids=lambda p: p.stem)
-def test_a_vaapi_obs_never_prefers_the_rpi5_worker(manifest: Path):
-    """The Pi 5 has no H.264 encoder, so the i915 claim and its affinity exclude.
-
-    A pod carrying both is unschedulable rather than wrong — the arm64 node has
-    no i915 to allocate — but it lands as a preference, so it reads like a hint
-    and costs a platform its scale-up.
-    """
-    docs = _docs(manifest)
-    if IGPU_RESOURCE not in _obs_container(docs)["resources"]["requests"]:
-        return
-    spec = _pod_spec(docs)
-    assert RPI5_BOARD_LABEL not in yaml.safe_dump(spec.get("affinity", {})), (
-        f"{manifest.stem} claims the iGPU and still prefers the rpi5 worker"
-    )
-    assert RPI5_TAINT_KEY not in yaml.safe_dump(spec.get("tolerations", [])), (
-        f"{manifest.stem} claims the iGPU and still tolerates the rpi5 taint"
-    )
-
-
-@pytest.mark.parametrize("manifest", MANIFESTS, ids=lambda p: p.stem)
 def test_novnc_and_obs_server_stay_two_separate_ports(manifest: Path):
     """The split is what lets an Ingress publish one and not the other.
 
@@ -469,3 +446,30 @@ def test_the_music_claim_is_mounted_exactly_where_its_sync_gate_runs():
         f"mounted in {sorted(mounting)} but gated in {sorted(gated)}"
     )
     assert len(claims) == 1, f"the music share is bound under several names: {claims}"
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [m for m in MANIFESTS if m.stem.startswith("prod-")],
+    ids=lambda p: p.stem,
+)
+def test_prod_obs_runs_an_immutable_tag_its_image_gate_probes(manifest: Path):
+    """A prod OBS pulls IfNotPresent, so its tag must never move under it, and
+    the PreSync gate must probe that same tag or a Recreate sync can tear the
+    live pod down onto an image that isn't built — a stream outage. A floating
+    variant tag (`:nix`) on prod breaks both at once.
+    """
+    docs = _docs(manifest)
+    image = _obs_container(docs)["image"]
+    tag = image.rsplit(":", 1)[1]
+    assert re.fullmatch(r"(\w+-)?\d+\.\d+\.\d+", tag), f"{image} is not a release tag"
+    gates = [
+        j
+        for j in _by_kind(docs, "Job")
+        if j["metadata"]["name"].endswith("-image-gate")
+    ]
+    assert len(gates) == 1, f"{manifest.stem} has {len(gates)} image gates"
+    gate_args = gates[0]["spec"]["template"]["spec"]["containers"][0]["args"]
+    assert gate_args == ["manifest", image]
+    init_images = {c["image"] for c in _pod_spec(docs)["initContainers"]}
+    assert init_images == {image}

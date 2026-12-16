@@ -30,15 +30,14 @@ updates:
   # defaults, so the otherwise-automatic dependencies/ecosystem labels are
   # restated here.
   #
-  # Minor and patch bumps batch into one PR per ecosystem. A major is left out
-  # of every non-Actions group so a breaking change arrives on its own,
-  # attributable to a single dependency instead of hiding among a dozen safe
-  # ones. Security updates ignore groups entirely and always arrive alone.
-  #
-  # The Actions group takes majors too, unlike the others. An action major is
-  # normally a runner or Node version bump rather than an API break, so the
-  # attributability that keeps majors solo elsewhere buys little here — and
-  # holding them out produced a standing queue of one-line PRs nobody merged.
+  # Every ecosystem batches into one PR per scheduled run, majors included,
+  # and a second group per ecosystem catches security updates, which
+  # Dependabot otherwise opens one PR per advisory on whatever day it lands.
+  # Each solo PR costs a full CI run and touches the same lockfile as its
+  # siblings, so the first merge leaves the rest conflicting -- and
+  # rebase-strategy is disabled, so nothing repairs them. A red group is
+  # bisected by hand; that is cheaper than the queue of single-bump PRs it
+  # replaces.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -49,6 +48,10 @@ updates:
       actions:
         patterns:
           - "*"
+      actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     labels:
       - dependencies
       - github_actions
@@ -56,7 +59,45 @@ updates:
     cooldown:
       default-days: 7
     rebase-strategy: disabled
+    # setup-uv ships a patch nearly every week and publishes no floating major
+    # tag, so each would be its own PR. Minors and majors still come through.
+    ignore:
+      - dependency-name: astral-sh/setup-uv
+        update-types: ["version-update:semver-patch"]
   - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "13:00"
+    groups:
+      docker:
+        patterns:
+          - "*"
+      docker-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    labels:
+      - dependencies
+      - docker
+      - skip-changelog
+    cooldown:
+      default-days: 7
+    rebase-strategy: disabled
+    # Dockerfile.arm64's runtime stage stays on 24.04 until the arm64 OBS/CEF
+    # base moves; a bump to 26.04 there fails the arm64 release build. The
+    # amd64 Dockerfile is already on 26.04, so this only holds the arm64 one.
+    ignore:
+      - dependency-name: adanalife/mirror/ubuntu
+        versions: ["26.04"]
+  # flake.lock's inputs (nixpkgs), which pin everything the Nix build of the
+  # image ships: OBS, CEF, Mesa, the Intel media driver. Dependabot moves each
+  # input to its branch's newest commit (it tracks commits, so cooldown takes
+  # only default-days, and there are no security updates for this ecosystem);
+  # moving to a newer branch than flake.nix names (nixos-26.11) stays a hand
+  # edit. No group: there is one input, and grouping for nix is undocumented.
+  - package-ecosystem: nix
     directory: /
     schedule:
       interval: weekly
@@ -64,14 +105,15 @@ updates:
       time: "13:00"
     labels:
       - dependencies
-      - docker
+      - nix
       - skip-changelog
-  # The cdk8s authoring layer's Python dependencies, declared in
-  # pyproject.toml's dependency-groups and locked in uv.lock. Without this
-  # entry they take no updates at all, security included.
     cooldown:
       default-days: 7
     rebase-strategy: disabled
+  # The cdk8s authoring layer's Python dependencies, declared in
+  # pyproject.toml's dependency-groups and locked in uv.lock. Without this
+  # entry they take no updates at all, security included.
+  #
   # This repo's uv project is the cdk8s authoring layer, so it runs quarterly
   # rather than weekly: jsii auto-releases cdk8s on nearly every upstream
   # change -- dozens of patches a quarter, all inside one minor -- so a weekly
@@ -88,9 +130,10 @@ updates:
       python:
         patterns:
           - "*"
-        update-types:
-          - minor
-          - patch
+      python-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     labels:
       - dependencies
       - python
