@@ -100,7 +100,12 @@
             cp ${./assets}/twitch-overlay-left.png ${./assets}/twitch-overlay-right.png $out/opt/tripbot/assets/
             cp ${carhum}/*.flac $out/opt/tripbot/assets/carhum/
 
-            echo ${self.shortRev or self.dirtyShortRev or "dev"} > $out/etc/tripbot/version
+            # OBS_VERSION is the release version on tag builds (read under
+            # --impure, as nix-image.yml builds); the commit otherwise.
+            echo ${
+              let v = builtins.getEnv "OBS_VERSION"; in
+              if v != "" then v else self.shortRev or self.dirtyShortRev or "dev"
+            } > $out/etc/tripbot/version
             echo ${self.rev or self.dirtyRev or "unknown"} > $out/etc/tripbot/sha
             ln -s ${drivers} $out/run/opengl-driver
           '';

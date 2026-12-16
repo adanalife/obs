@@ -40,9 +40,15 @@ jobs:
       # result is a script that streams the image tarball.
       # shortcut: the store is downloaded fresh each run (~500 MB); add a store
       # cache if this job's minutes start to matter.
+      # A release tag stamps its bare version (v2.20.0 → 2.20.0), as release.yml
+      # does for the Dockerfile build; --impure lets the flake read it.
       - name: Build and load the image
         run: |
-          stream=$(nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            export OBS_VERSION="${GITHUB_REF_NAME#v}"
+            echo "OBS_VERSION=$OBS_VERSION" >> "$GITHUB_ENV"
+          fi
+          stream=$(nix --extra-experimental-features 'nix-command flakes' build --impure --no-link --print-out-paths)
           "$stream" | docker load
 
       # The pod drops every capability and forbids privilege escalation, and
@@ -66,6 +72,9 @@ jobs:
         run: |
           docker exec obs-nix test -s /etc/tripbot/version
           docker exec obs-nix test -s /etc/tripbot/sha
+          version=$(docker exec obs-nix cat /etc/tripbot/version)
+          echo "version: $version"
+          test -z "${OBS_VERSION:-}" || test "$version" = "$OBS_VERSION"
 
       # The pod's wait-onscreens init container runs this image as an
       # unprivileged user and needs these four on PATH.
