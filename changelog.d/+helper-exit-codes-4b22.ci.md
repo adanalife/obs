@@ -1,0 +1,1 @@
+Tests pin the exit codes of the `bin/obs-*` operator helpers: a blank source fails the screenshot check, a stream key on the command line never reaches OBS, and a repoint or media restart OBS did not take exits non-zero.
