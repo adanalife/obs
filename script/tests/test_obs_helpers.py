@@ -640,3 +640,82 @@ def test_the_seeded_scene_with_sources_passes_the_probe(monkeypatch, tmp_path):
     seeded.write_text("Main\n")
     monkeypatch.setenv("OBS_EXPECTED_SCENE_FILE", str(seeded))
     assert scene_check.main() == 0
+
+
+# --- main(): the exit code is the only verdict a task or an operator reads ---
+
+
+def test_a_blank_source_fails_the_screenshot_check(monkeypatch):
+    # The release-acceptance verdict is this exit code; the per-source lines
+    # above it scroll past.
+    for var in ("OBS_SCREENSHOT_MIN_BYTES", "OBS_SCREENSHOT_SKIP", "SCREENSHOT_DIR"):
+        monkeypatch.delenv(var, raising=False)
+    sizes = {
+        "Dashcam": 5000,
+        "Overlays": 5000,
+        "left rotating": 5000,
+        "right rotating": 218,
+    }
+
+    class _OneBlank(_Connected):
+        scene = _ShotClient(sizes)
+
+    _obsws(monkeypatch, _OneBlank)
+    assert screenshot_check.main() == 1
+
+    class _AllRendered(_Connected):
+        scene = _ShotClient({**sizes, "right rotating": 5000})
+
+    _obsws(monkeypatch, _AllRendered)
+    assert screenshot_check.main() == 0
+
+
+def test_a_key_on_the_command_line_never_reaches_obs(monkeypatch, capsys):
+    monkeypatch.delenv("NEW_STREAM_KEY", raising=False)
+    connections = []
+
+    class _Recording(_Connected):
+        scene = _KeyClient()
+
+        def __init__(self, **kwargs):
+            connections.append(kwargs)
+
+    _obsws(monkeypatch, _Recording)
+    assert key_rotate.main(["live_key_cccccccccc"]) == 1
+    assert connections == []
+    assert _Recording.scene.writes == []
+    out = capsys.readouterr()
+    assert "live_key_cccccccccc" not in out.out + out.err
+
+
+def test_a_repoint_obs_did_not_take_fails_the_command(monkeypatch):
+    class _Ignoring(_RepointClient):
+        def set_input_settings(self, source, settings, overlay):
+            self.writes.append((source, settings, overlay))
+
+    class _Deaf(_Connected):
+        scene = _Ignoring()
+
+    _obsws(monkeypatch, _Deaf)
+    assert repoint.main(["rtsp://new/live"]) == 1
+    assert _Deaf.scene.writes == [("Dashcam", {"input": "rtsp://new/live"}, True)]
+
+
+def test_a_restart_obs_refuses_fails_the_command(monkeypatch, capsys):
+    # A request error is not a ConnectionRefusedError, and a restart that
+    # raised halfway has not reconnected the video.
+    class _Refusing:
+        def get_input_list(self):
+            return _Reply(
+                inputs=[{"inputName": "Dashcam", "inputKind": "ffmpeg_source"}]
+            )
+
+        def trigger_media_input_action(self, name, action):
+            raise RuntimeError("request failed: 600")
+
+    class _Broken(_Connected):
+        scene = _Refusing()
+
+    _obsws(monkeypatch, _Broken)
+    assert media_restart.main() == 1
+    assert "request failed: 600" in capsys.readouterr().err
