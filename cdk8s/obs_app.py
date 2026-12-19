@@ -348,6 +348,11 @@ class ObsInstance(Construct):
                 if platform in env.obs_fps
                 else {}
             ),
+            **(
+                {"OBS_VAAPI_FFMPEG_OPTS": env.obs_vaapi_ffmpeg_opts[platform]}
+                if platform in env.obs_vaapi_ffmpeg_opts
+                else {}
+            ),
             # Which bed the "Background Audio" source starts on. Left unset,
             # the entrypoint starts on the album.
             **(

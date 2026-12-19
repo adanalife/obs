@@ -204,10 +204,16 @@ case "${OBS_STREAM_ENCODER}" in
     # 8160 macroblocks, 489,600 MB/s at 60fps — which is well past level 4.0's
     # 245,760 MB/s ceiling and inside 4.2's 522,240. Left on Auto the driver
     # signals 4.0, an under-declaration strict hardware decoders can reject.
+    #
+    # ffmpeg_opts passes straight through to FFmpeg's h264_vaapi (empty = its
+    # defaults). OBS_VAAPI_FFMPEG_OPTS=low_power=1 picks the fixed-function
+    # encode entrypoint, which runs on the iGPU's video engine instead of
+    # the render engine the compositor shares.
     cat > "$OBS_HOME/basic/profiles/ADanaLife/streamEncoder.json" <<EOF
 {
     "bf": 0,
     "bitrate": ${OBS_VIDEO_BITRATE},
+    "ffmpeg_opts": "${OBS_VAAPI_FFMPEG_OPTS:-}",
     "keyint_sec": 2,
     "level": 42,
     "profile": 100,
