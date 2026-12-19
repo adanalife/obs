@@ -13,6 +13,18 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.22.0] — 2026-12-19
+
+### Added
+
+- `OBS_VAAPI_FFMPEG_OPTS` passes FFmpeg options to the VAAPI encoder; prod youtube sets `low_power=1` to trial fixed-function H.264 encode. ([#241](https://github.com/adanalife/obs/pull/241))
+
+### CI / Tooling
+
+- Tests pin the scene template's internal references: every scene and group item names a defined source, item ids are unique, each scene's id_counter covers its ids, and the scene on air exists. ([#239](https://github.com/adanalife/obs/pull/239))
+- Tests pin the exit codes of the `bin/obs-*` operator helpers: a blank source fails the screenshot check, a stream key on the command line never reaches OBS, and a repoint or media restart OBS did not take exits non-zero. ([#239](https://github.com/adanalife/obs/pull/239))
+- A failed scheduled lint or security sweep is reported to the alerts channel. ([#240](https://github.com/adanalife/obs/pull/240))
+
 ## [v2.21.0] — 2026-12-16
 
 ### Added
