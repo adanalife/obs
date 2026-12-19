@@ -147,6 +147,9 @@ ENVS: dict[str, EnvConfig] = {
         # known-good value — the exact ceiling in (4000, 6000] is untested.
         obs_fps={"tiktok": 30},
         obs_video_bitrate_kbps={"tiktok": 4000},
+        # youtube trials low-power encode: the render engine, not the encoder,
+        # is what two live streams nearly fill.
+        obs_vaapi_ffmpeg_opts={"youtube": "low_power=1"},
         obs_cpu_request="2",
         # youtube runs the Nix build (flake.nix), released as nix-<version>
         # beside the Dockerfile build's <version>; twitch stays on the latter.
