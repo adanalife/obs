@@ -237,6 +237,10 @@ scene_root=$(boot vaapi STREAM_PLATFORM=twitch OBS_STREAM_ENCODER=ffmpeg_vaapi_t
 # reject — so the level has to be declared, and 42 is the one that fits.
 [[ $(enc "$scene_root" .level) == 42 ]] || fail "vaapi: must declare H.264 level 4.2"
 [[ $(enc "$scene_root" .bf) == 0 ]] || fail "vaapi: B-frames must stay off"
+[[ $(enc "$scene_root" .ffmpeg_opts) == "" ]] || fail "vaapi: ffmpeg_opts should default to empty"
+
+scene_root=$(boot vaapi-lp STREAM_PLATFORM=twitch OBS_STREAM_ENCODER=ffmpeg_vaapi_tex OBS_VAAPI_FFMPEG_OPTS=low_power=1)
+[[ $(enc "$scene_root" .ffmpeg_opts) == low_power=1 ]] || fail "vaapi: OBS_VAAPI_FFMPEG_OPTS should reach ffmpeg_opts"
 
 # Twitch-friendly defaults hold across both encoders.
 for case_dir in x264 vaapi; do
