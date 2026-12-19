@@ -3,7 +3,7 @@ name: release-please
 # standing release PR on main (the next version + prod pin), with the towncrier
 # changelog built onto its branch and cdk8s/dist re-synthed to match the prod
 # pin release-please bumped. Merging the release PR creates the vX.Y.Z tag +
-# GitHub Release, and the tag fires release.yml on its own.
+# GitHub Release, and the tag fires image.yml on its own.
 #
 # workflow_dispatch is the escape hatch for a stale release branch:
 # release-please only rebuilds the PR when a *releasable* commit lands, so a

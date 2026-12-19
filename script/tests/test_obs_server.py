@@ -59,7 +59,7 @@ def test_version_carries_exactly_the_four_contract_keys(client, version_files):
 
 
 def test_version_falls_back_when_the_bake_step_did_not_run(client, version_files):
-    """A local docker build with no /etc/tripbot/* files still answers the full
+    """A run with no /etc/tripbot/* files still answers the full
     shape — the console renders a row for it rather than erroring on a 500."""
     body = client.get("/version").get_json()
 
