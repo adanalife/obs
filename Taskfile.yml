@@ -3,8 +3,6 @@ version: "3"
 vars:
   VERSION:
     sh: git describe --tags --always --dirty 2>/dev/null || echo dev
-  SHA:
-    sh: git rev-parse HEAD 2>/dev/null || echo unknown
   # The sibling checkouts (tripbot, platform-gateway) sit next to this repo's
   # *main* worktree, which is not the working directory when a task runs from
   # ~/adanalife/worktrees/ — there, `..` is the worktrees dir. `--git-common-dir`
@@ -16,21 +14,11 @@ vars:
     sh: dirname "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 
 tasks:
-  image:build:
-    desc: Build the OBS image locally (amd64, tagged obs:dev)
-    cmds:
-      - docker build -f Dockerfile --build-arg VERSION={{.VERSION}} --build-arg SHA={{.SHA}} -t obs:dev .
-
-  image:build:arm64:
-    desc: Build the arm64 OBS image locally (pulls ghcr.io/adanalife/obs-cef-base)
-    cmds:
-      - docker build -f Dockerfile.arm64 --build-arg VERSION={{.VERSION}} --build-arg SHA={{.SHA}} -t obs:dev-arm64 .
-
   # Nix runs inside a container, so the host needs only Docker. The image is
-  # built for the Docker VM's own architecture; the obs-nix-store volume keeps
-  # the downloaded store between builds.
-  image:build:nix:
-    desc: Build the Nix image (flake.nix, no base distro) and load it as obs:nix
+  # built for the Docker VM's own architecture (arm64 on a Mac); the
+  # obs-nix-store volume keeps the downloaded store between builds.
+  image:build:
+    desc: Build the OBS image (flake.nix) for the Docker VM's arch and load it as obs:dev
     cmds:
       - |
         docker run --rm -v obs-nix-store:/nix -v "{{.ROOT_DIR}}:/src:ro" nixos/nix sh -c '
@@ -38,7 +26,7 @@ tasks:
         ' | docker load
 
   image:smoke:
-    desc: Build the amd64 image, run it (no STREAM_KEY), and wait for the healthcheck
+    desc: Build the image, run it (no STREAM_KEY), and wait for the healthcheck
     cmds:
       - task: image:build
       - docker rm -f obs-smoke 2>/dev/null || true

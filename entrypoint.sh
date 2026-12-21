@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Called by Dockerfile{,.arm64} (ENTRYPOINT via tini):
+# The image's Entrypoint (flake.nix, via tini):
 # OBS container entrypoint — seeds OBS config from templates, then hands off
 # to supervisor which manages sway/wayvnc/obs/browser-refresh.
 #
@@ -9,8 +9,8 @@
 # llvmpipe (an Xvfb/X11 stack would land on the CPU rasterizer).
 set -euo pipefail
 
-# Root of the baked-in config templates and helper scripts (the Dockerfile
-# copies config/ and script/ here). Overridable so the boot sequence can be
+# Root of the baked-in config templates and helper scripts (flake.nix copies
+# config/ and script/ here). Overridable so the boot sequence can be
 # exercised against the repo tree without building the image.
 OBS_ASSETS="${OBS_ASSETS:-/opt/obs}"
 

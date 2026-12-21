@@ -5,7 +5,7 @@
 # (main on stage, latest on development and local) with imagePullPolicy:
 # Always.
 #
-# Tags are the un-suffixed multi-arch manifest tags from release.yml — no `v`
+# Tags are the un-suffixed multi-arch manifest tags from image.yml — no `v`
 # prefix (3.4.1, not v3.4.1). The prod-1 pin is bumped automatically by
 # release-please at release time (the x-release-please-version marker anchors
 # the replace); the release PR re-synths cdk8s/dist to match. Don't hand-edit

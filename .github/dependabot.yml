@@ -8,7 +8,7 @@ updates:
   #                   a release that gets yanked or immediately patched never
   #                   costs a review. A major waits 14 -- but only where the
   #                   ecosystem has a SemVer model: Dependabot rejects the
-  #                   semver-* keys for github-actions and docker, so those
+  #                   semver-* keys for github-actions and nix, so those
   #                   carry the flat 7. The asymmetry is required, not an
   #                   oversight.
   #                   Dependabot already applies 3 days by default; this widens
@@ -64,33 +64,6 @@ updates:
     ignore:
       - dependency-name: astral-sh/setup-uv
         update-types: ["version-update:semver-patch"]
-  - package-ecosystem: docker
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: "13:00"
-    groups:
-      docker:
-        patterns:
-          - "*"
-      docker-security:
-        applies-to: security-updates
-        patterns:
-          - "*"
-    labels:
-      - dependencies
-      - docker
-      - skip-changelog
-    cooldown:
-      default-days: 7
-    rebase-strategy: disabled
-    # Dockerfile.arm64's runtime stage stays on 24.04 until the arm64 OBS/CEF
-    # base moves; a bump to 26.04 there fails the arm64 release build. The
-    # amd64 Dockerfile is already on 26.04, so this only holds the arm64 one.
-    ignore:
-      - dependency-name: adanalife/mirror/ubuntu
-        versions: ["26.04"]
   # flake.lock's inputs (nixpkgs), which pin everything the Nix build of the
   # image ships: OBS, CEF, Mesa, the Intel media driver. Dependabot moves each
   # input to its branch's newest commit (it tracks commits, so cooldown takes
