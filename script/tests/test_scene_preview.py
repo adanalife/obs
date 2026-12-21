@@ -45,12 +45,8 @@ def test_every_main_browser_source_is_an_iframe_on_its_page():
 
 def test_sources_land_where_the_scene_puts_them():
     html = page()
-    # leaderboard: unscaled, at its pos
-    assert (
-        'style="left:1500px;top:60px;width:400px;height:400px"><b>leaderboard' in html
-    )
-    # GPS: a 256px page mirrored and shrunk to 34px, so its box starts 34px left of pos.x
-    assert 'style="left:1504.0px;top:1037px;width:34.0px;height:34.0px"><b>GPS' in html
+    # the HUD page: unscaled, covering the canvas from its origin
+    assert 'style="left:0px;top:0px;width:1920px;height:1080px"><b>HUD' in html
     # the masks and the dashcam still are fitted to the full canvas
     assert (
         html.count("width:1920.0px;height:1080.0px")
@@ -60,14 +56,24 @@ def test_sources_land_where_the_scene_puts_them():
     assert 'src="/still" width="1920" height="1080"' in html
 
 
+def test_a_mirrored_item_starts_left_of_its_position():
+    template = (REPO / "config" / "Tripbot.json.tmpl").read_text()
+    collection = preview.load_scene(template, {"ONSCREENS_URL_BASE": "http://osc"})
+    main = next(s for s in collection["sources"] if s["name"] == "Main")
+    hud = next(i for i in main["settings"]["items"] if i["name"] == "HUD")
+    hud["pos"], hud["scale"] = {"x": 1920, "y": 0}, {"x": -0.5, "y": 0.5}
+    html = preview.render(collection)
+    assert 'style="left:960.0px;top:0px;width:960.0px;height:540.0px"><b>HUD' in html
+
+
 def test_a_hidden_item_is_left_off_the_page():
     template = (REPO / "config" / "Tripbot.json.tmpl").read_text()
     collection = preview.load_scene(template, {"ONSCREENS_URL_BASE": "http://osc"})
     main = next(s for s in collection["sources"] if s["name"] == "Main")
-    next(i for i in main["settings"]["items"] if i["name"] == "GPS")["visible"] = False
+    next(i for i in main["settings"]["items"] if i["name"] == "HUD")["visible"] = False
     html = preview.render(collection)
-    assert "<b>GPS" not in html
-    assert "<b>leaderboard" in html
+    assert "<b>HUD" not in html
+    assert "<b>left overlay" in html
 
 
 # --- the server: every overlay page is fetched through it ---
@@ -114,10 +120,10 @@ def test_the_page_frames_overlays_through_the_preview_server(servers):
     # copy served from that path carries no such header.
     base, _ = servers
     page = urllib.request.urlopen(base + "/", timeout=5).read().decode()
-    assert '<iframe src="/onscreens/render/gps"' in page
+    assert '<iframe src="/onscreens/render/hud"' in page
     assert "<iframe" in page and '<iframe src="http' not in page
-    with urllib.request.urlopen(base + "/onscreens/render/gps?x=1", timeout=5) as r:
-        assert r.read() == b"page /onscreens/render/gps?x=1"
+    with urllib.request.urlopen(base + "/onscreens/render/hud?x=1", timeout=5) as r:
+        assert r.read() == b"page /onscreens/render/hud?x=1"
         assert r.headers.get("X-Frame-Options") is None
 
 
@@ -126,5 +132,5 @@ def test_an_unreachable_onscreens_server_is_a_502_not_a_hung_frame(servers):
     upstream.shutdown()
     upstream.server_close()
     with pytest.raises(urllib.error.HTTPError) as e:
-        urllib.request.urlopen(base + "/onscreens/render/gps", timeout=5)
+        urllib.request.urlopen(base + "/onscreens/render/hud", timeout=5)
     assert e.value.code == 502
