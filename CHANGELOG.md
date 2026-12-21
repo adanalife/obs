@@ -13,6 +13,13 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.23.0] — 2026-12-21
+
+### Changed
+
+- Every OBS runs the Nix build of the image (`flake.nix`), published multi-arch as `:<version>`, `:latest` and `:main`; the Dockerfile build and its workflows are gone. ([#238](https://github.com/adanalife/obs/pull/238))
+- Prod twitch encodes with low-power VAAPI (`low_power=1`), as prod youtube does, moving H.264 encode off the iGPU's render engine. ([#246](https://github.com/adanalife/obs/pull/246))
+
 ## [v2.22.0] — 2026-12-19
 
 ### Added
