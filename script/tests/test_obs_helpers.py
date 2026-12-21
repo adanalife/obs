@@ -293,6 +293,30 @@ def test_the_swap_carries_every_other_field_over():
     }
 
 
+def test_every_credential_a_custom_service_carries_is_masked(capsys):
+    # A custom service's ingest URL is per-account and seeded as a secret,
+    # and it can sit beside a password or a bearer token.
+    client = _KeyClient()
+    client.settings.update(password="hunter2hunter2", bearer_token="tok_cccccccccc")
+    key_rotate.rotate(client, "", dry_run=True)
+    out = capsys.readouterr().out
+    for secret in ("rtmp://ingest.example/app", "hunter2hunter2", "tok_cccccccccc"):
+        assert secret not in out
+    assert "bwtest: False" in out  # what is not a credential still prints
+
+
+def test_a_named_services_server_is_printed(capsys):
+    class _Twitch(_KeyClient):
+        def get_stream_service_settings(self):
+            return _Reply(
+                stream_service_type="rtmp_common",
+                stream_service_settings={"server": "auto", "key": "old_key_aaaaaaaaaa"},
+            )
+
+    key_rotate.rotate(_Twitch(), "", dry_run=True)
+    assert "server: auto" in capsys.readouterr().out
+
+
 def test_a_swap_obs_did_not_take_fails():
     class _Ignoring(_KeyClient):
         def set_stream_service_settings(self, service_type, settings):

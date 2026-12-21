@@ -14,8 +14,9 @@ applies to the next StartStream, is what the GetStreamStatus line below reports:
 it says whether the output was live when the swap landed.
 
 The new key comes from $NEW_STREAM_KEY or stdin, never argv — argv is visible
-in `ps`. Only a masked prefix is ever printed; the full key stays out of stdout,
-logs and shell history.
+in `ps`. Only a masked prefix of any credential is ever printed — the key, a
+password or bearer token, a custom service's ingest URL — so none of them
+reaches stdout, logs or shell history in full.
 
 Usage: OBS_WEBSOCKET_HOST=localhost OBS_WEBSOCKET_PORT=4455 \\
          NEW_STREAM_KEY=... ./bin/obs-stream-key-rotate [--dry-run]
@@ -32,6 +33,20 @@ def mask(key):
     if not key:
         return "(empty)"
     return f"{key[:4]}… ({len(key)} chars)" if len(key) > 8 else f"… ({len(key)} chars)"
+
+
+SECRET_FIELDS = {"key", "password", "bearer_token"}
+
+
+def is_secret(service_type, field):
+    """Whether a stream service setting is a credential.
+
+    A custom RTMP service's `server` counts: it is the per-account ingest
+    URL, seeded as a secret, where a named service's is only a region.
+    """
+    return field in SECRET_FIELDS or (
+        service_type == "rtmp_custom" and field == "server"
+    )
 
 
 def read_key(argv, environ, stdin):
@@ -75,7 +90,7 @@ def rotate(client, new_key, *, dry_run):
     settings = dict(current.stream_service_settings)
     print(f"Service type: {service_type}")
     for field, value in settings.items():
-        shown = mask(value) if field == "key" else value
+        shown = mask(value) if is_secret(service_type, field) else value
         print(f"ROLLBACK VALUE — {field}: {shown}")
 
     if dry_run:
