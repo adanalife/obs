@@ -75,33 +75,45 @@ def test_only_ffmpeg_sources_are_restarted():
 def test_no_media_sources_restarts_nothing():
     class _Client:
         def get_input_list(self):
-            return _Reply(inputs=[{"inputName": "left", "inputKind": "browser_source"}])
+            return _Reply(
+                inputs=[{"inputName": "Dashcam", "inputKind": "browser_source"}]
+            )
 
         def trigger_media_input_action(self, *a):
             raise AssertionError("restarted a non-media source")
 
-    assert media_restart.restart_all(_Client()) == 0
+    assert media_restart.restart(_Client()) == 0
 
 
-def test_every_media_source_gets_the_restart_action():
-    restarted = []
+class _TwoMediaSources:
+    def __init__(self):
+        self.restarted = []
 
-    class _Client:
-        def get_input_list(self):
-            return _Reply(
-                inputs=[
-                    {"inputName": "Dashcam", "inputKind": "ffmpeg_source"},
-                    {"inputName": "Background Audio", "inputKind": "ffmpeg_source"},
-                ]
-            )
+    def get_input_list(self):
+        return _Reply(
+            inputs=[
+                {"inputName": "Dashcam", "inputKind": "ffmpeg_source"},
+                {"inputName": "Background Audio", "inputKind": "ffmpeg_source"},
+            ]
+        )
 
-        def trigger_media_input_action(self, name, action):
-            restarted.append((name, action))
+    def trigger_media_input_action(self, name, action):
+        self.restarted.append((name, action))
 
-    assert media_restart.restart_all(_Client()) == 2
-    assert restarted == [
-        ("Dashcam", "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART"),
-        ("Background Audio", "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART"),
+
+def test_the_music_bed_is_left_playing_unless_named():
+    # Restarting it starts the track over on air, which is not what
+    # "reconnect the dashcam" asked for.
+    client = _TwoMediaSources()
+    assert media_restart.restart(client) == 1
+    assert client.restarted == [("Dashcam", "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART")]
+
+
+def test_a_named_source_is_restarted_instead_of_the_default():
+    client = _TwoMediaSources()
+    assert media_restart.restart(client, ["Background Audio"]) == 1
+    assert client.restarted == [
+        ("Background Audio", "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART")
     ]
 
 
@@ -717,5 +729,5 @@ def test_a_restart_obs_refuses_fails_the_command(monkeypatch, capsys):
         scene = _Refusing()
 
     _obsws(monkeypatch, _Broken)
-    assert media_restart.main() == 1
+    assert media_restart.main([]) == 1
     assert "request failed: 600" in capsys.readouterr().err
