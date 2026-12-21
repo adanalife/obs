@@ -103,6 +103,8 @@ jobs:
           test -n "$version"
           test "$sha" = "$GITHUB_SHA"
           test -z "$OBS_VERSION" || test "$version" = "$OBS_VERSION"
+          # A commit time, not the epoch the store pins file mtimes to.
+          test "$(docker exec obs-ci cat /etc/tripbot/built_at)" -gt 1700000000
 
       # The pod's wait-onscreens init container runs this image as an
       # unprivileged user and needs these four on PATH.
