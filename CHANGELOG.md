@@ -13,6 +13,12 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.24.0] — 2026-12-22
+
+### Added
+
+- `OBS_HUD=true` loads every overlay through one full-canvas `HUD` browser source instead of nine separate ones. It is on for stage and off for prod. ([#248](https://github.com/adanalife/obs/pull/248))
+
 ## [v2.23.1] — 2026-12-22
 
 ### Fixed
