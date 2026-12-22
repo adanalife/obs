@@ -13,6 +13,17 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.23.1] — 2026-12-22
+
+### Fixed
+
+- `/version` reports the image's commit time as `built_at` again; the Nix-built image answered `1970-01-01T00:00:01` because the store pins file mtimes to the epoch. ([#247](https://github.com/adanalife/obs/pull/247))
+- `bin/obs-media-restart` restarts only the dashcam unless a source is named, so reconnecting the video no longer starts the music bed's track over on air. ([#249](https://github.com/adanalife/obs/pull/249))
+
+### Security
+
+- `bin/obs-stream-key-rotate` masks every credential it prints, not only the key: a password, a bearer token, and a custom service's ingest URL. ([#250](https://github.com/adanalife/obs/pull/250))
+
 ## [v2.23.0] — 2026-12-21
 
 ### Changed
