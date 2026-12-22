@@ -16,6 +16,7 @@ data:
   OBS_STREAM_ENCODER: ffmpeg_vaapi_tex
   OBS_VIDEO_BITRATE: "4000"
   OBS_FPS_COMMON: "30"
+  OBS_HUD: "true"
   STREAM_PLATFORM: tiktok
 ---
 apiVersion: external-secrets.io/v1
@@ -64,7 +65,7 @@ spec:
         app.kubernetes.io/instance: obs-tiktok
         app.kubernetes.io/part-of: tripbot
       annotations:
-        adanalife.dev/config-hash: cbc5b44bb2
+        adanalife.dev/config-hash: fb58067310
     spec:
       securityContext:
         seccompProfile:

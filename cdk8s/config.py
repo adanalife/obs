@@ -67,6 +67,10 @@ class EnvConfig:
     # defaults). "low_power=1" moves H.264 encode off the iGPU's render engine
     # onto its fixed-function video engine.
     obs_vaapi_ffmpeg_opts: dict[str, str] = dataclasses.field(default_factory=dict)
+    # Platforms whose OBS loads every overlay through one full-canvas HUD page
+    # instead of one browser source each. Needs an onscreens-server that serves
+    # /onscreens/render/hud.
+    obs_hud: tuple[str, ...] = ()
     obs_cpu_request: str = "200m"
     # Which background-audio bed each platform's OBS *starts* on: carhum (the
     # image-baked license-clean drone) or album (the mounted music share). Platforms left out fall back to
@@ -167,6 +171,7 @@ ENVS: dict[str, EnvConfig] = {
         obs_video_bitrate_kbps={
             "tiktok": 4000
         },  # known-good; 6000 plays back black on TikTok — see prod note
+        obs_hud=SUPPORTED_PLATFORMS,
         obs_cpu_request="200m",
         music_share=True,
         tailscale=True,

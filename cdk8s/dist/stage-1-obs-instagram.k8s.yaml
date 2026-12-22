@@ -14,6 +14,7 @@ data:
   OBS_WEBSOCKET_PASSWD: adanalife
   OBS_QUALITY_PRESET: low
   OBS_STREAM_ENCODER: ffmpeg_vaapi_tex
+  OBS_HUD: "true"
   STREAM_PLATFORM: instagram
 ---
 apiVersion: apps/v1
@@ -41,7 +42,7 @@ spec:
         app.kubernetes.io/instance: obs-instagram
         app.kubernetes.io/part-of: tripbot
       annotations:
-        adanalife.dev/config-hash: e7e466a6eb
+        adanalife.dev/config-hash: ff7d428f4b
     spec:
       securityContext:
         seccompProfile:
