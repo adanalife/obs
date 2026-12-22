@@ -1,0 +1,1 @@
+The image's own healthcheck allows 10 s, the livenessProbe's timeout, instead of 3 s: its scene check can wait 5 s on one WebSocket call, so a slow OBS read as unhealthy to Docker before the check could answer.

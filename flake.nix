@@ -184,7 +184,9 @@
                 "/opt/obs/healthcheck.sh"
               ];
               Interval = 10000000000;
-              Timeout = 3000000000;
+              # healthcheck.sh ends in obs-scene-check, which waits up to 5 s per
+              # WebSocket call; 10 s matches the livenessProbe's timeout.
+              Timeout = 10000000000;
               Retries = 3;
             };
           };
