@@ -139,6 +139,7 @@ ENVS: dict[str, EnvConfig] = {
         # low-power encode: the render engine, not the encoder, is what two
         # live streams nearly fill.
         obs_vaapi_ffmpeg_opts={"twitch": "low_power=1", "youtube": "low_power=1"},
+        obs_hud=("youtube",),
         obs_cpu_request="2",
         music_share=True,
         priority_class="prod-stream",
