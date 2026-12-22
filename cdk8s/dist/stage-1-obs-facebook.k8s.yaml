@@ -14,6 +14,7 @@ data:
   OBS_WEBSOCKET_PASSWD: adanalife
   OBS_QUALITY_PRESET: low
   OBS_STREAM_ENCODER: ffmpeg_vaapi_tex
+  OBS_HUD: "true"
   STREAM_PLATFORM: facebook
 ---
 apiVersion: external-secrets.io/v1
@@ -59,7 +60,7 @@ spec:
         app.kubernetes.io/instance: obs-facebook
         app.kubernetes.io/part-of: tripbot
       annotations:
-        adanalife.dev/config-hash: 2624ee6ce4
+        adanalife.dev/config-hash: 13a2d3b2b2
     spec:
       securityContext:
         seccompProfile:

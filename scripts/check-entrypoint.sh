@@ -173,6 +173,28 @@ scene=$scene_root/basic/scenes/Tripbot.json
 [[ $(cat "$work/twitch-scene/expected-scene") == Main ]] ||
   fail "landscape: expected-scene should name Main"
 
+# --- The HUD toggle ---------------------------------------------------------
+# OBS_HUD swaps every overlay source for one full-canvas page. A leftover source
+# costs a CEF process; an item naming a dropped source is a hole in the scene.
+overlay_urls() {
+  jq -r '.sources[] | .settings.url? // empty | select(contains("/onscreens/render/"))' "$1"
+}
+[[ $(overlay_urls "$scene" | wc -l) -gt 1 ]] || fail "hud off: should keep one source per overlay"
+! overlay_urls "$scene" | grep -q '/hud$' || fail "hud off: should not load the hud page"
+
+for case_args in "twitch Main" "tiktok Vertical"; do
+  read -r p top <<< "$case_args"
+  scene_root=$(boot "$p-hud" STREAM_PLATFORM="$p" OBS_HUD=true ONSCREENS_URL_BASE=http://osc)
+  scene=$scene_root/basic/scenes/Tripbot.json
+  [[ $(overlay_urls "$scene") == http://osc/onscreens/render/hud ]] ||
+    fail "$p hud: the hud page should be the only overlay source"
+  jq -e --arg top "$top" '
+    ([.sources[].name] + [.groups[]?.name]) as $names
+    | ([.. | objects | .items? // empty | .[].name] - $names == [])
+      and (.sources[] | select(.name == $top) | .settings.items[-1].name == "HUD")
+  ' "$scene" >/dev/null || fail "$p hud: HUD should top $top and every item should name a source"
+done
+
 # --- Stream target ----------------------------------------------------------
 # service.json is only rendered when there is somewhere real to push to;
 # start-obs.sh keys off its existence to decide whether to pass

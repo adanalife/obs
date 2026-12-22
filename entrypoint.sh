@@ -134,6 +134,23 @@ envsubst < "${OBS_ASSETS}"/config/Tripbot.json.tmpl > "$OBS_HOME/basic/scenes/Tr
 
 scene_file="$OBS_HOME/basic/scenes/Tripbot.json"
 
+# OBS_HUD=true loads every overlay through one full-canvas browser source
+# instead of one per overlay: the timewarp source, already full-canvas, becomes
+# "HUD" on /onscreens/render/hud, and the other overlay sources are dropped
+# along with their scene and group items, so CEF runs one page. Runs before the
+# Vertical scene is generated, which copies Main.
+if [[ "${OBS_HUD:-false}" == "true" ]]; then
+  jq '
+    "Timewarp Onscreen - Center" as $keep
+    | [.sources[] | select((.settings.url? // "") | contains("/onscreens/render/")) | .name] - [$keep] as $drop
+    | .sources |= map(select(.name | IN($drop[]) | not))
+    | (.. | objects | select(has("items")) | .items) |= map(select(.name | IN($drop[]) | not))
+    | (.sources[] | select(.name == $keep) | .settings.url) |= sub("/timewarp$"; "/hud")
+    | (.. | objects | select(.name? == $keep) | .name) = "HUD"
+  ' "$scene_file" > "$scene_file.tmp" && mv "$scene_file.tmp" "$scene_file"
+  echo "OBS overlays: one HUD browser source"
+fi
+
 # Portrait platforms get a generated "Vertical" scene: the whole "Main" scene
 # rotated 90° clockwise into the 1080x1920 canvas. A point (x,y) on the
 # 1920x1080 landscape maps to (1080 - y, x), and every item gains 90° of its
