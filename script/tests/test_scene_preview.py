@@ -128,3 +128,21 @@ def test_an_unreachable_onscreens_server_is_a_502_not_a_hung_frame(servers):
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(base + "/onscreens/render/gps", timeout=5)
     assert e.value.code == 502
+
+
+def test_every_item_carries_what_edit_mode_needs_to_spell_template_values():
+    html = page()
+    # GPS: a 256px page, mirrored on x only, placed by scale rather than bounds
+    assert (
+        'data-name="GPS" data-w="256" data-h="256" data-mx="-1" data-my="1" data-fitted="0"'
+        in html
+    )
+    # the dashcam is fitted to its bounds, so an edit reads back as bounds
+    assert 'data-name="Dashcam"' in html and 'data-fitted="1"' in html
+    # an image placed by scale is sized in the page, once it has loaded
+    assert 'data-name="left overlay" data-w="0"' in html
+    assert """querySelectorAll('.item[data-w="0"]')""" in html
+    assert "location.hash === '#edit'" in html and 'id="edits"' in html
+    # the script's newline escape reaches the page as an escape, not a line
+    # break inside a string, which would stop the whole script parsing
+    assert r".join('\n')" in html
