@@ -28,6 +28,7 @@ fi
 exec 3>&- 3<&-
 
 # --web serves noVNC's static assets; the same listener upgrades /websockify
-# to the WebSocket→TCP bridge. vnc.html is symlinked to index.html in the
-# image, so the Ingress root lands on the client directly.
+# to the WebSocket→TCP bridge. The image's index.html redirects to vnc.html
+# with autoconnect and scaling on, so the Ingress root lands on a connected
+# client.
 exec /opt/obs/venv/bin/websockify --web /opt/novnc 6080 127.0.0.1:5900
