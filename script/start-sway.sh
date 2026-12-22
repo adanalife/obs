@@ -22,13 +22,13 @@ export WLR_LIBINPUT_NO_DEVICES=1
 # the primary node /dev/dri/card0 with `'/dev/dri/card0' is not a DRM
 # render node` — card0 is for KMS/scanout, not for GPU compute, which
 # is all the headless backend needs. Skip the pin when the host doesn't
-# expose a render node at all (Mac k3d / stage-1) so sway falls back to
+# expose a render node at all (the Mac's k3d and local runs) so sway falls back to
 # a software renderer; OBS rendering is slow there but the pod still
 # boots for end-to-end pipeline testing.
 if [[ -e /dev/dri/renderD128 ]]; then
   export WLR_RENDER_DRM_DEVICE=/dev/dri/renderD128
 else
-  echo "sway: no /dev/dri/renderD128; running with software renderer (Mac dev / stage-1)" >&2
+  echo "sway: no /dev/dri/renderD128; running with software renderer (Mac dev)" >&2
   export WLR_RENDERER=pixman
 fi
 

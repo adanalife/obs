@@ -109,14 +109,14 @@ ENVS: dict[str, EnvConfig] = {
         image_tag="latest",  # overridden by the versions.yaml pin
         dns_base="prod.whereisdana.today",
         # Every platform's OBS births parked at replicas:0; a console scale-up
-        # brings one live and sticks (Argo ignores .spec.replicas). Only twitch
-        # runs today. youtube waits on the pending YouTube Data API quota
-        # extension — when scaled up it streams unlisted (stream-key SM
+        # brings one live and sticks (Argo ignores .spec.replicas). twitch and
+        # youtube run today (youtube's stream key: SM
         # k8s/obs/youtube-stream-key, adanalife-prod). facebook VAAPI-encodes to
         # the prod Facebook Live ingest (SM k8s/obs/facebook-stream-key) once
-        # scaled up; Dana takes it public from Facebook Live Producer. The iGPU
-        # budget is two live encoders, so mind what holds a VAAPI slot before
-        # scaling a second one up. tiktok streams the 9:16 vertical scene to the
+        # scaled up; Dana takes it public from Facebook Live Producer. Two live
+        # streams nearly fill the iGPU's render engine (the encode itself sits
+        # on the video engine), so read its load before scaling a third one
+        # up. tiktok streams the 9:16 vertical scene to the
         # account-stable Streamlabs portrait restream ingest — that server plus
         # the per-account portrait key are seeded once into the stream-key secret
         # (SM k8s/obs/tiktok-stream-{server,key}, adanalife-prod) and a go-live
@@ -165,8 +165,8 @@ ENVS: dict[str, EnvConfig] = {
         obs_streaming=("facebook", "tiktok"),
         gpu=True,
         obs_encoder="ffmpeg_vaapi_tex",
-        # 720p30 so a rehearsal scale-up here never costs prod's live encoders
-        # an iGPU slot — the minipc's budget is two.
+        # 720p30 so a rehearsal scale-up here takes as little as it can of the
+        # iGPU render engine prod's two live streams nearly fill.
         obs_quality="low",
         obs_fps={"tiktok": 30},  # 1080p30 vertical — see prod note
         obs_video_bitrate_kbps={

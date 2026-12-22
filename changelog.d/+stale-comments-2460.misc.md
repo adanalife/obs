@@ -1,0 +1,1 @@
+Comments in cdk8s/config.py, start-sway.sh and start-novnc.sh match the code: twitch and youtube both run in prod, the iGPU limit is its render engine, stage-1 has a render node, and the noVNC index page is a redirect.
