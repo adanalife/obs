@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
 # pylint: disable=invalid-name,duplicate-code
-"""Restart all OBS media sources (ffmpeg_source) via obs-websocket.
+"""Restart an OBS media source (ffmpeg_source) via obs-websocket.
 
 Useful after the RTSP source restarts (a playout or MediaMTX bounce) to force
-OBS to reconnect rather than waiting for its own retry timer.
+OBS to reconnect rather than waiting for its own retry timer. Restarts the
+dashcam unless told otherwise: the music bed is a media source too, and
+restarting it starts its track over on air.
 
-Usage: OBS_WEBSOCKET_HOST=localhost OBS_WEBSOCKET_PORT=4455 ./bin/obs-media-restart
+Usage: OBS_WEBSOCKET_HOST=localhost OBS_WEBSOCKET_PORT=4455 \\
+         ./bin/obs-media-restart [SOURCE ...]
+
+  SOURCE  input names to restart instead of the default, e.g. "Background Audio"
 """
 
 import os
 import sys
 
 MEDIA_KINDS = {"ffmpeg_source"}
+DEFAULT_SOURCES = ("Dashcam",)
 
 
 def media_sources(inputs):
@@ -24,11 +30,15 @@ def media_sources(inputs):
     return [i for i in inputs if i["inputKind"] in MEDIA_KINDS]
 
 
-def restart_all(client):
-    """Restart every media source, returning how many were restarted."""
-    sources = media_sources(client.get_input_list().inputs)
+def restart(client, names=DEFAULT_SOURCES):
+    """Restart the media sources named in `names`, returning how many were."""
+    sources = [
+        s
+        for s in media_sources(client.get_input_list().inputs)
+        if s["inputName"] in names
+    ]
     if not sources:
-        print("No media sources found in OBS.")
+        print(f"No media source named {' or '.join(names)} found in OBS.")
         return 0
     for source in sources:
         name = source["inputName"]
@@ -40,7 +50,7 @@ def restart_all(client):
     return len(sources)
 
 
-def main() -> int:
+def main(argv=None) -> int:
     try:
         import obsws_python as obs  # pylint: disable=import-outside-toplevel
     except ImportError:
@@ -50,6 +60,7 @@ def main() -> int:
         )
         return 1
 
+    names = sys.argv[1:] if argv is None else argv
     host = os.environ.get("OBS_WEBSOCKET_HOST", "localhost")
     port = int(os.environ.get("OBS_WEBSOCKET_PORT", "4455"))
     password = os.environ.get("OBS_WEBSOCKET_PASSWD", "")
@@ -58,7 +69,7 @@ def main() -> int:
         with obs.ReqClient(
             host=host, port=port, password=password, timeout=10
         ) as client:
-            restart_all(client)
+            restart(client, names or DEFAULT_SOURCES)
     except ConnectionRefusedError:
         print(
             f"Could not connect to OBS WebSocket at {host}:{port} — is OBS running?",
