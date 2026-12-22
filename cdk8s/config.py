@@ -72,6 +72,7 @@ class EnvConfig:
     # /onscreens/render/hud.
     obs_hud: tuple[str, ...] = ()
     obs_cpu_request: str = "200m"
+    obs_memory_request: str = "512Mi"
     # Which background-audio bed each platform's OBS *starts* on: carhum (the
     # image-baked license-clean drone) or album (the mounted music share). Platforms left out fall back to
     # entrypoint.sh's own default, the album. The bed is live-switchable from
@@ -141,6 +142,8 @@ ENVS: dict[str, EnvConfig] = {
         obs_vaapi_ffmpeg_opts={"twitch": "low_power=1", "youtube": "low_power=1"},
         obs_hud=("youtube",),
         obs_cpu_request="2",
+        # p95 of a live prod pod over two weeks is ~1.6Gi (max 2.4Gi).
+        obs_memory_request="1536Mi",
         music_share=True,
         priority_class="prod-stream",
         tailscale=True,
