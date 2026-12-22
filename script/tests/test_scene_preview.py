@@ -128,3 +128,12 @@ def test_an_unreachable_onscreens_server_is_a_502_not_a_hung_frame(servers):
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(base + "/onscreens/render/gps", timeout=5)
     assert e.value.code == 502
+
+
+def test_an_image_placed_by_scale_is_sized_once_it_loads():
+    html = page()
+    # the corner masks have no size in the template, so the page measures them
+    assert 'class="item unsized"' in html
+    assert "querySelectorAll('.item.unsized')" in html
+    # the label's escape reaches the page as a regex escape, not a bare S
+    assert r"/ \S+ @/" in html

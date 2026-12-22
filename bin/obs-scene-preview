@@ -56,6 +56,17 @@ PAGE = """<!DOCTYPE html>
     if (e.key === 'b') location.hash = location.hash === '#boxes' ? '' : '#boxes';
   }});
   fit(); boxes();
+  // An image placed by scale has no size until it loads; its box is the picture's.
+  Array.prototype.forEach.call(document.querySelectorAll('.item.unsized'), function (el) {{
+    var img = el.children[1];
+    function measure() {{
+      var k = canvas.getBoundingClientRect().width / canvas.offsetWidth, r = img.getBoundingClientRect();
+      var w = r.width / k, h = r.height / k;
+      el.style.width = w + 'px'; el.style.height = h + 'px';
+      el.children[0].textContent = el.children[0].textContent.replace(/ \S+ @/, ' ' + w.toFixed(0) + '×' + h.toFixed(0) + ' @');
+    }}
+    if (img.complete && img.naturalWidth) measure(); else img.addEventListener('load', measure);
+  }});
 </script>
 """
 
@@ -100,7 +111,7 @@ def render(collection: dict, scene: str = "Main", still: str = "") -> str:
         left = item["pos"]["x"] + min(0, w * sx)
         top = item["pos"]["y"] + min(0, h * sy)
         items.append(
-            f'<div class="item" style="left:{left}px;top:{top}px;width:{abs(w * sx)}px;height:{abs(h * sy)}px">'
+            f'<div class="item{" unsized" if not w else ""}" style="left:{left}px;top:{top}px;width:{abs(w * sx)}px;height:{abs(h * sy)}px">'
             f"<b>{html.escape(item['name'])} {abs(w * sx):.0f}×{abs(h * sy):.0f} @ {left:.0f},{top:.0f}</b>"
             f"{el.replace('>', f''' style="transform:translate({max(0, -w * sx)}px,{max(0, -h * sy)}px) scale({sx},{sy})">''', 1)}"
             "</div>"
