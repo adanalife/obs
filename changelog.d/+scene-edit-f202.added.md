@@ -1,1 +1,0 @@
-`task scene:preview` has an edit mode (`e`, or `#edit`): drag a source to move it, drag its corner to resize it, nudge it with the arrow keys, and copy the `pos` and `scale`/`bounds` it prints into the scene template.

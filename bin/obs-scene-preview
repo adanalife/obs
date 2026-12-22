@@ -12,12 +12,6 @@ through this script because onscreens-server forbids framing.
 Open http://localhost:8089 (PORT to change it); press `b` (or add #boxes to the
 URL) to outline each source. The template is re-read on every load, so edit a
 position and reload.
-
-Press `e` (or add #edit) to move things in the page instead: drag a box, drag
-its bottom-right corner to resize it (Shift frees the aspect ratio), or nudge
-the last one touched with the arrow keys (Shift for 10px). The panel lists each
-changed item's `pos` and `scale`/`bounds` as the template spells them; click it
-to copy, paste them into the template, reload.
 """
 
 from __future__ import annotations
@@ -47,119 +41,33 @@ PAGE = """<!DOCTYPE html>
               color: #000; background: #ffd400; padding: 0 4px; }}
   .boxes .item {{ outline: 1px dashed #ffd400; }}
   .boxes .item > b {{ display: block; }}
-  .edit .item > * {{ pointer-events: none; }}
-  .edit .item {{ cursor: move; }}
-  .edit .item::after {{ content: ""; position: absolute; right: 0; bottom: 0; z-index: 1;
-                       border: 7px solid; border-color: transparent #ffd400 #ffd400 transparent; }}
-  .edit .item.picked {{ outline: 2px solid #ffd400; }}
-  #edits {{ display: none; position: fixed; left: 50%; top: 8px; transform: translateX(-50%); margin: 0; padding: 6px 8px; z-index: 2;
-           max-width: 90vw; overflow: auto; cursor: copy; font: 12px/1.4 Menlo, monospace;
-           color: #ffd400; background: rgba(0, 0, 0, .85); }}
-  .edit #edits {{ display: block; }}
 </style>
 <div id="canvas">
 {items}
 </div>
-<pre id="edits" title="click to copy"></pre>
 <script>
   var canvas = document.getElementById('canvas');
   function fit() {{
     canvas.style.transform = 'scale(' + Math.min(innerWidth / {w}, innerHeight / {h}) + ')';
   }}
-  function boxes() {{
-    document.body.classList.toggle('boxes', location.hash === '#boxes' || location.hash === '#edit');
-    document.body.classList.toggle('edit', location.hash === '#edit');
-  }}
+  function boxes() {{ document.body.classList.toggle('boxes', location.hash === '#boxes'); }}
   addEventListener('resize', fit); addEventListener('hashchange', boxes);
   addEventListener('keydown', function (e) {{
     if (e.key === 'b') location.hash = location.hash === '#boxes' ? '' : '#boxes';
-    if (e.key === 'e') location.hash = location.hash === '#edit' ? '' : '#edit';
   }});
   fit(); boxes();
-</script>
-<script>{edit}</script>
-"""
-
-# Edit mode: the box under the pointer (the smallest, so a full-canvas source
-# never swallows the ones over it) moves with a drag and resizes from its
-# bottom-right corner. Each item's data-* carry what turns its box back into
-# template values: the source's own size, whether bounds fit it, and whether a
-# negative scale mirrors it on either axis.
-EDIT = """
-(function () {
-  var canvas = document.getElementById('canvas'), out = document.getElementById('edits');
-  var changed = {}, grab = null, picked = null;
-  function px(el, k) { return parseFloat(el.style[k]); }
-  function label(el) {
-    el.children[0].textContent = el.dataset.name + ' ' + px(el, 'width').toFixed(0) + '×' + px(el, 'height').toFixed(0) +
-      ' @ ' + px(el, 'left').toFixed(0) + ',' + px(el, 'top').toFixed(0);
-  }
   // An image placed by scale has no size until it loads; its box is the picture's.
-  // shortcut: a mirrored one keeps its unshifted corner (Main has none); shift it here when one exists.
-  Array.prototype.forEach.call(document.querySelectorAll('.item[data-w="0"]'), function (el) {
+  Array.prototype.forEach.call(document.querySelectorAll('.item.unsized'), function (el) {{
     var img = el.children[1];
-    function measure() {
+    function measure() {{
       var k = canvas.getBoundingClientRect().width / canvas.offsetWidth, r = img.getBoundingClientRect();
-      el.dataset.w = img.naturalWidth; el.dataset.h = img.naturalHeight;
-      el.style.width = r.width / k + 'px'; el.style.height = r.height / k + 'px';
-      label(el);
-    }
+      var w = r.width / k, h = r.height / k;
+      el.style.width = w + 'px'; el.style.height = h + 'px';
+      el.children[0].textContent = el.children[0].textContent.replace(/ \S+ @/, ' ' + w.toFixed(0) + '×' + h.toFixed(0) + ' @');
+    }}
     if (img.complete && img.naturalWidth) measure(); else img.addEventListener('load', measure);
-  });
-  function show(el) {
-    var d = el.dataset, l = px(el, 'left'), t = px(el, 'top'), w = px(el, 'width'), h = px(el, 'height');
-    var sx = d.mx * w / d.w, sy = d.my * h / d.h;
-    el.children[1].style.transform =
-      'translate(' + (d.mx < 0 ? w : 0) + 'px,' + (d.my < 0 ? h : 0) + 'px) scale(' + sx + ',' + sy + ')';
-    label(el);
-    var r = function (n) { return Math.round(n * 10) / 10; };
-    var pos = '"pos": {"x": ' + r(d.mx < 0 ? l + w : l) + ', "y": ' + r(d.my < 0 ? t + h : t) + '}';
-    changed[d.name] = pos + ', ' + (d.fitted === '1'
-      ? '"bounds": {"x": ' + r(w) + ', "y": ' + r(h) + '}'
-      : '"scale": {"x": ' + +sx.toFixed(4) + ', "y": ' + +sy.toFixed(4) + '}');
-    out.textContent = Object.keys(changed).map(function (n) { return n + ': ' + changed[n]; }).join('\\n');
-  }
-  function pick(el) {
-    if (picked) picked.classList.remove('picked');
-    picked = el; el.classList.add('picked');
-  }
-  canvas.addEventListener('pointerdown', function (e) {
-    if (!document.body.classList.contains('edit')) return;
-    var el = document.elementsFromPoint(e.clientX, e.clientY)
-      .filter(function (n) { return n.classList.contains('item'); })
-      .sort(function (a, b) { return a.offsetWidth * a.offsetHeight - b.offsetWidth * b.offsetHeight; })[0];
-    if (!el) return;
-    var box = el.getBoundingClientRect();
-    pick(el);
-    grab = { el: el, x: e.clientX, y: e.clientY, l: px(el, 'left'), t: px(el, 'top'),
-             w: px(el, 'width'), h: px(el, 'height'), k: box.width / px(el, 'width'),
-             size: box.right - e.clientX < 16 && box.bottom - e.clientY < 16 };
-    canvas.setPointerCapture(e.pointerId);
-    e.preventDefault();
-  });
-  canvas.addEventListener('pointermove', function (e) {
-    if (!grab) return;
-    var dx = (e.clientX - grab.x) / grab.k, dy = (e.clientY - grab.y) / grab.k, el = grab.el;
-    if (grab.size) {
-      var w = Math.max(8, grab.w + dx);
-      el.style.width = w + 'px';
-      el.style.height = (e.shiftKey ? Math.max(8, grab.h + dy) : w * grab.h / grab.w) + 'px';
-    } else {
-      el.style.left = Math.round(grab.l + dx) + 'px';
-      el.style.top = Math.round(grab.t + dy) + 'px';
-    }
-    show(el);
-  });
-  canvas.addEventListener('pointerup', function () { grab = null; });
-  addEventListener('keydown', function (e) {
-    var step = { ArrowLeft: ['left', -1], ArrowRight: ['left', 1], ArrowUp: ['top', -1], ArrowDown: ['top', 1] }[e.key];
-    if (!step || !picked || !document.body.classList.contains('edit')) return;
-    picked.style[step[0]] = px(picked, step[0]) + step[1] * (e.shiftKey ? 10 : 1) + 'px';
-    show(picked);
-    e.preventDefault();
-  });
-  out.addEventListener('click', function () { navigator.clipboard.writeText(out.textContent); });
-})();
+  }});
+</script>
 """
 
 
@@ -203,19 +111,13 @@ def render(collection: dict, scene: str = "Main", still: str = "") -> str:
         left = item["pos"]["x"] + min(0, w * sx)
         top = item["pos"]["y"] + min(0, h * sy)
         items.append(
-            f'<div class="item" data-name="{html.escape(item["name"])}" data-w="{w}" data-h="{h}"'
-            f' data-mx="{-1 if sx < 0 else 1}" data-my="{-1 if sy < 0 else 1}" data-fitted="{int(fitted)}"'
-            f' style="left:{left}px;top:{top}px;width:{abs(w * sx)}px;height:{abs(h * sy)}px">'
+            f'<div class="item{" unsized" if not w else ""}" style="left:{left}px;top:{top}px;width:{abs(w * sx)}px;height:{abs(h * sy)}px">'
             f"<b>{html.escape(item['name'])} {abs(w * sx):.0f}×{abs(h * sy):.0f} @ {left:.0f},{top:.0f}</b>"
             f"{el.replace('>', f''' style="transform:translate({max(0, -w * sx)}px,{max(0, -h * sy)}px) scale({sx},{sy})">''', 1)}"
             "</div>"
         )
     return PAGE.format(
-        scene=html.escape(scene),
-        w=width,
-        h=height,
-        items="\n".join(items),
-        edit=EDIT,
+        scene=html.escape(scene), w=width, h=height, items="\n".join(items)
     )
 
 
