@@ -10,6 +10,8 @@
 # left alone too, until it shows content again or an hour has passed.
 # A source whose url failed (a 404, a refused connection) is reloaded once
 # the url answers again, since the error page it loaded isn't blank.
+# A source left on about:blank by a reload that was cut off gets its own
+# url back from the copy the previous cycles saved.
 #
 # Connects via obs-websocket on localhost:4455, so it depends on OBS being
 # up and listening. A cycle that can't reach it (OBS not up yet, or

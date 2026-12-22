@@ -1,0 +1,1 @@
+obs-browser-refresh restores a browser source that a cut-off reload left on about:blank, from the url it saved before blanking, instead of logging it and waiting for a pod restart; a stranded source with no saved url now fails the run.

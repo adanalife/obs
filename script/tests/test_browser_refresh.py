@@ -181,17 +181,70 @@ def test_no_browser_sources_means_nothing_checked():
     assert refresh.refresh_blank(client, sleep=client.sleep) == (0, 0)
 
 
-def test_a_source_stranded_on_about_blank_is_reported_not_swapped(capsys):
+def _stranded():
+    return _Client(
+        inputs=[
+            ("left rotating", "browser_source"),
+            ("right rotating", "browser_source"),
+        ],
+        urls={
+            "left rotating": refresh.BLANK_URL,
+            "right rotating": "http://onscreens/right",
+        },
+        frames={"left rotating": BLANK, "right rotating": LIT},
+    )
+
+
+def test_a_stranded_source_with_no_url_on_record_fails_the_run_unswapped(capsys):
     # Swapping it would screenshot blank and "restore" about:blank, every
     # cycle, while reading as a successful reload.
-    client = _Client(
-        inputs=[("left rotating", "browser_source")],
-        urls={"left rotating": refresh.BLANK_URL},
-        frames={"left rotating": BLANK},
-    )
-    assert refresh.refresh_blank(client, sleep=client.sleep) == (1, 0)
-    assert client.calls == []
+    client = _stranded()
+    with pytest.raises(RuntimeError, match="left rotating"):
+        refresh.refresh_blank(client, sleep=client.sleep)
+    assert _writes(client) == []
     assert "stranded" in capsys.readouterr().err
+    # The source after it was still checked.
+    assert ("shot", "right rotating") in client.calls
+
+
+def test_a_stranded_source_gets_its_recorded_url_back():
+    client = _stranded()
+    reloads = {}
+    urls = {"left rotating": "http://onscreens/left"}
+    result = refresh.refresh_blank(
+        client, sleep=client.sleep, reloads=reloads, now=lambda: 50.0, urls=urls
+    )
+    assert result == (2, 1)
+    assert _writes(client) == [
+        ("write", "left rotating", {"url": "http://onscreens/left"}, True)
+    ]
+    # Counted as its reload, so a page blank by design is not swapped next cycle.
+    assert reloads == {"left rotating": 50.0}
+    # about:blank never replaces the url on record.
+    assert urls["left rotating"] == "http://onscreens/left"
+
+
+def test_a_url_is_saved_before_its_source_is_blanked():
+    client = _scene()
+    urls, saved_at = {}, []
+
+    def remember():
+        saved_at.append((dict(urls), len(_writes(client))))
+
+    refresh.refresh_blank(client, sleep=client.sleep, urls=urls, remember=remember)
+    # Once per newly seen url, and right rotating's before either of its writes.
+    assert saved_at == [
+        ({"left rotating": "http://onscreens/left"}, 0),
+        (
+            {
+                "left rotating": "http://onscreens/left",
+                "right rotating": "http://onscreens/right",
+            },
+            0,
+        ),
+    ]
+    refresh.refresh_blank(client, sleep=client.sleep, urls=urls, remember=remember)
+    assert len(saved_at) == 2
 
 
 def test_an_interrupted_gap_still_restores_the_url():
@@ -409,6 +462,7 @@ def run_main(monkeypatch, tmp_path):
     state = tmp_path / "reloads.json"
     monkeypatch.setattr(refresh, "STATE_PATH", str(state))
     monkeypatch.setattr(refresh, "FAILING_PATH", str(tmp_path / "failing.json"))
+    monkeypatch.setattr(refresh, "URLS_PATH", str(tmp_path / "urls.json"))
     # load_reloads binds the path as its default, so the read is pointed there too.
     monkeypatch.setattr(refresh.load_reloads, "__defaults__", (str(state),))
     monkeypatch.setattr(refresh, "RELOAD_GAP_S", 0)
@@ -486,3 +540,30 @@ def test_a_failure_seen_by_one_run_is_reloaded_by_the_run_that_sees_it_recover(
     second = _scene()
     assert run_main(second) == 0
     assert "left rotating" in [c[1] for c in _writes(second)]
+
+
+class _Stranding(_Client):
+    """The restore half of a swap never lands, and the source stays blanked."""
+
+    def set_input_settings(self, name, settings, overlay):
+        super().set_input_settings(name, settings, overlay)
+        if settings["url"] != refresh.BLANK_URL:
+            raise OSError("websocket closed")
+        self.urls[name] = refresh.BLANK_URL
+
+
+def test_a_swap_cut_off_in_one_run_is_restored_by_the_next(run_main):
+    # Each cycle is a fresh process: the url has to reach disk before the blank.
+    first = _Stranding(
+        inputs=[("right rotating", "browser_source")],
+        urls={"right rotating": "http://onscreens/right"},
+        frames={"right rotating": BLANK},
+    )
+    assert run_main(first) == 1
+    second = _stranded()
+    second.urls = {"right rotating": refresh.BLANK_URL}
+    second.inputs = [("right rotating", "browser_source")]
+    assert run_main(second) == 0
+    assert _writes(second) == [
+        ("write", "right rotating", {"url": "http://onscreens/right"}, True)
+    ]

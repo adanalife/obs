@@ -24,8 +24,13 @@ shortcut: a page that failed and recovered entirely between two runs (or
 before the first) isn't seen; upgrade to reading the page's own status from
 CEF if that window ever bites.
 
-With --all, every browser source is reloaded whatever it is showing, and
-nothing is remembered: the by-hand run for a page that renders but is stale.
+A swap cut off between its two writes (a dropped websocket, a killed run)
+leaves the source on about:blank with its own url gone from OBS. Every run
+saves each source's url before touching it, so the next run puts it back.
+
+With --all, every browser source is reloaded whatever it is showing, and no
+reload or failure is remembered: the by-hand run for a page that renders but
+is stale.
 
 Usage: OBS_WEBSOCKET_HOST=localhost OBS_WEBSOCKET_PORT=4455 ./bin/obs-browser-refresh [--all]
 """
@@ -60,7 +65,10 @@ STATE_PATH = "/tmp/obs-browser-refresh.json"
 # When each source's url was first seen failing, kept between runs the same way.
 FAILING_PATH = "/tmp/obs-browser-refresh-failing.json"
 
-# Bounds each url fetch; eight sources must fit the run's 60s timeout.
+# Each source's own url as last read from OBS, kept between runs the same way.
+URLS_PATH = "/tmp/obs-browser-refresh-urls.json"
+
+# Bounds each url fetch, so every source fits the run's 60s timeout.
 PROBE_TIMEOUT_S = 3
 
 
@@ -101,8 +109,14 @@ def decode_screenshot(data_uri: str) -> bytes:
     return base64.b64decode(data_uri.split(",", 1)[1])
 
 
+def save(path: str, state: dict) -> None:
+    """Write one of the between-run maps."""
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(state, f)
+
+
 def load_reloads(path=STATE_PATH) -> dict:
-    """The saved reload times, or none when the file is missing or unreadable."""
+    """A saved between-run map, or an empty one when the file is missing or unreadable."""
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
@@ -119,6 +133,8 @@ def refresh_blank(
     force=False,
     failing=None,
     probe=None,
+    urls=None,
+    remember=None,
 ):
     """Respawn the renderer of every blank or recovered browser source.
 
@@ -136,8 +152,13 @@ def refresh_blank(
     first seen so, and is updated in place: a failing source is left alone
     (a reload would only load the error again), and one whose url answers
     again is reloaded whatever its frame shows.
+    `urls` maps a source to its own url and is updated in place, `remember`
+    being called on each change so the url is saved before the source is
+    blanked: a source found on about:blank gets that url back, and one with
+    no url on record is a failure, since only a pod restart restores it.
     """
     failing = {} if failing is None else failing
+    urls = {} if urls is None else urls
     probe = probe or url_ok
     sources = [
         i["inputName"]
@@ -154,14 +175,22 @@ def refresh_blank(
                 continue
             if url == BLANK_URL:
                 # A swap whose restore never landed (a dropped websocket, a
-                # timeout) left the source here, and its own url is gone with it:
-                # swapping again would only restore about:blank. Only a pod
-                # restart, which re-renders the collection, brings it back.
-                print(
-                    f"Browser source stranded on {BLANK_URL}, needs a restart: {name}",
-                    file=sys.stderr,
-                )
+                # timeout) left the source here, and its own url is gone from
+                # OBS: swapping again would only restore about:blank.
+                if name not in urls:
+                    raise RuntimeError(
+                        f"stranded on {BLANK_URL} with no url on record, needs a restart"
+                    )
+                client.set_input_settings(name, {"url": urls[name]}, True)
+                if not force:
+                    reloads[name] = now()
+                reloaded += 1
+                print(f"Restored source stranded on {BLANK_URL}: {name}")
                 continue
+            if urls.get(name) != url:
+                urls[name] = url
+                if remember:
+                    remember()
             if not force and not probe(url):
                 failing.setdefault(name, now())
                 continue
@@ -219,17 +248,22 @@ def main() -> int:
             force = "--all" in sys.argv[1:]
             reloads = {} if force else load_reloads()
             failing = {} if force else load_reloads(FAILING_PATH)
+            urls = load_reloads(URLS_PATH)
             try:
                 checked, reloaded = refresh_blank(
-                    client, reloads=reloads, force=force, failing=failing
+                    client,
+                    reloads=reloads,
+                    force=force,
+                    failing=failing,
+                    urls=urls,
+                    remember=lambda: save(URLS_PATH, urls),
                 )
             finally:
                 # Saved even when a later source's call failed, so the reloads
                 # already made this run are not repeated on the next one.
                 if not force:
-                    for path, state in ((STATE_PATH, reloads), (FAILING_PATH, failing)):
-                        with open(path, "w", encoding="utf-8") as f:
-                            json.dump(state, f)
+                    save(STATE_PATH, reloads)
+                    save(FAILING_PATH, failing)
             if not checked:
                 print("No browser sources found in OBS.")
                 return 0
