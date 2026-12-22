@@ -118,6 +118,9 @@
               if v != "" then v else self.shortRev or self.dirtyShortRev or "dev"
             } > $out/etc/tripbot/version
             echo ${self.rev or self.dirtyRev or "unknown"} > $out/etc/tripbot/sha
+            # The commit's time, for /version: every file in the store has
+            # its mtime pinned to the epoch, so the image carries its own.
+            echo ${toString (self.lastModified or 0)} > $out/etc/tripbot/built_at
             ln -s ${drivers} $out/run/opengl-driver
           '';
         in

@@ -28,6 +28,7 @@ def version_files(tmp_path, monkeypatch):
     version, sha = tmp_path / "version", tmp_path / "sha"
     monkeypatch.setattr(obs_server, "VERSION_FILE", version)
     monkeypatch.setattr(obs_server, "SHA_FILE", sha)
+    monkeypatch.setattr(obs_server, "BUILT_AT_FILE", tmp_path / "built_at")
     return version, sha
 
 
@@ -55,7 +56,23 @@ def test_version_carries_exactly_the_four_contract_keys(client, version_files):
     assert body["started_at"].startswith(
         time.strftime("%Y", time.gmtime(obs_server.started_at))
     )
-    assert body["built_at"]
+    assert body["built_at"] == ""
+
+
+def test_built_at_is_the_stamped_commit_time_not_a_file_mtime(client, version_files):
+    """A Nix-built image pins every file's mtime to the epoch, so the version
+    file's mtime reads as 1970. The build stamps the commit's time instead."""
+    version, _ = version_files
+    version.write_text("2.13.0\n")
+    built_at = version.parent / "built_at"
+
+    built_at.write_text("1766102400\n")
+    assert client.get("/version").get_json()["built_at"] == "2025-12-19T00:00:00+00:00"
+
+    # No commit to read (0), or a file that isn't a time: empty, not 1970.
+    for contents in ["0\n", "", "soon\n"]:
+        built_at.write_text(contents)
+        assert client.get("/version").get_json()["built_at"] == "", contents
 
 
 def test_version_falls_back_when_the_bake_step_did_not_run(client, version_files):
@@ -66,8 +83,7 @@ def test_version_falls_back_when_the_bake_step_did_not_run(client, version_files
     assert set(body) == {"tag", "sha", "built_at", "started_at"}
     assert body["tag"] == "dev"
     assert body["sha"] == ""
-    # No version file means no mtime to report, which is said as empty rather
-    # than as a fabricated time.
+    # No stamped build time is said as empty rather than as a fabricated time.
     assert body["built_at"] == ""
 
 

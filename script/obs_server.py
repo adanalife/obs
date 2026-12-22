@@ -26,6 +26,9 @@ from flask import Flask, jsonify
 # the binary itself; we mirror via files).
 VERSION_FILE = Path("/etc/tripbot/version")
 SHA_FILE = Path("/etc/tripbot/sha")
+# The commit's time in epoch seconds. A file rather than the version file's
+# mtime: the Nix store pins every mtime to the epoch.
+BUILT_AT_FILE = Path("/etc/tripbot/built_at")
 
 app = Flask(__name__)
 started_at = time.time()
@@ -62,21 +65,21 @@ def version():
     return jsonify(
         tag=_read_or_default(VERSION_FILE, "dev"),
         sha=_read_or_default(SHA_FILE, ""),
-        # built_at is the file mtime of /etc/tripbot/version — close
-        # enough to "when this image was assembled" for the panel's needs.
         built_at=_built_at(),
         started_at=datetime.fromtimestamp(started_at, tz=timezone.utc).isoformat(),
     )
 
 
 def _built_at() -> str:
-    """Image-build time as RFC3339, or '' if the version file is missing
-    (local builds without the bake step)."""
+    """The image's commit time as RFC3339, or '' when the build stamped none
+    (a run outside the image, or a build with no commit to read)."""
     try:
-        mtime = VERSION_FILE.stat().st_mtime
-    except OSError:
+        stamp = int(_read_or_default(BUILT_AT_FILE, "0"))
+    except ValueError:
         return ""
-    return datetime.fromtimestamp(mtime, tz=timezone.utc).isoformat()
+    if stamp <= 0:
+        return ""
+    return datetime.fromtimestamp(stamp, tz=timezone.utc).isoformat()
 
 
 def main() -> None:
