@@ -67,3 +67,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check entrypoint config rendering
         run: scripts/check-entrypoint.sh
+      # The liveness probe: a wrong verdict either way is a restarted live pod
+      # or a dead one left on air.
+      - name: Check healthcheck verdicts
+        run: scripts/check-healthcheck.sh
