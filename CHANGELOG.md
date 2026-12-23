@@ -13,6 +13,26 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.25.0] — 2026-12-23
+
+### Changed
+
+- Prod youtube loads every overlay through the one full-canvas `HUD` browser source (`OBS_HUD`), as a trial. ([#253](https://github.com/adanalife/obs/pull/253))
+
+### Fixed
+
+- `task scene:preview` sizes an image placed by scale (the corner masks) from the picture, where it drew a `0×0` box. ([#256](https://github.com/adanalife/obs/pull/256))
+- obs-browser-refresh restores a browser source that a cut-off reload left on about:blank, from the url it saved before blanking, instead of logging it and waiting for a pod restart; a stranded source with no saved url now fails the run. ([#257](https://github.com/adanalife/obs/pull/257))
+- The image's own healthcheck allows 10 s, the livenessProbe's timeout, instead of 3 s: its scene check can wait 5 s on one WebSocket call, so a slow OBS read as unhealthy to Docker before the check could answer. ([#258](https://github.com/adanalife/obs/pull/258))
+
+### CI / Tooling
+
+- A PR opened with labels no longer risks a canceled `gates / gates` run blocking its merge: label events run in their own concurrency group. ([#261](https://github.com/adanalife/obs/pull/261))
+
+### Misc
+
+- Comments in cdk8s/config.py, start-sway.sh and start-novnc.sh match the code: twitch and youtube both run in prod, the iGPU limit is its render engine, stage-1 has a render node, and the noVNC index page is a redirect. ([#259](https://github.com/adanalife/obs/pull/259))
+
 ## [v2.24.0] — 2026-12-22
 
 ### Added
