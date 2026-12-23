@@ -76,6 +76,8 @@ def url_ok(url: str) -> bool:
     """True when url answers 2xx, as the browser source would see it."""
     try:
         with urllib.request.urlopen(url, timeout=PROBE_TIMEOUT_S) as resp:
+            # Hanging up mid-page is an error in the server's log.
+            resp.read()
             return 200 <= resp.status < 300
     except (OSError, ValueError):  # HTTPError and URLError are OSErrors
         return False
