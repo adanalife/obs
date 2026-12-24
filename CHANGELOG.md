@@ -13,6 +13,20 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.26.0] — 2026-12-24
+
+### Changed
+
+- The low quality preset encodes in low-power VAAPI mode, so stage streams take less of the iGPU render engine prod shares. ([#270](https://github.com/adanalife/obs/pull/270))
+
+### Fixed
+
+- Prod twitch and youtube encode on the render engine again: low-power VAAPI encode softened the picture at every keyframe in tree-heavy footage. ([#268](https://github.com/adanalife/obs/pull/268))
+
+### Misc
+
+- Cover the liveness probe: `scripts/check-healthcheck.sh` runs `healthcheck.sh` against stubbed `pgrep`, `swaymsg` and scene check, pinning its verdict for a missing OBS process, the Nix wrapper's process name, an unreachable compositor, the safe-mode crash dialog and the handoff to the scene check. ([#262](https://github.com/adanalife/obs/pull/262))
+
 ## [v2.25.1] — 2026-12-24
 
 ### Fixed
