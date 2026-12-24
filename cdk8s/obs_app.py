@@ -385,9 +385,10 @@ class ObsInstance(Construct):
             secret_data = [
                 {"secretKey": "STREAM_KEY", "remoteRef": {"key": stream_key_sm}},
             ]
-            # TikTok has no static ingest host: Streamlabs mints the RTMP server
-            # URL per session alongside the key, so the server rides in the same
-            # secret (envFrom → OBS_STREAM_SERVER) instead of being baked into
+            # TikTok has no ingest host of its own: the stream goes to the
+            # account's Streamlabs restream ingest, whose server URL is seeded
+            # once alongside the key, so the server rides in the same secret
+            # (envFrom → OBS_STREAM_SERVER) instead of being baked into
             # entrypoint.sh like youtube/facebook. The built-in-service platforms
             # resolve their server by name and don't need this.
             if platform == "tiktok":
