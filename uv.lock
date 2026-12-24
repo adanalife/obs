@@ -35,16 +35,16 @@ wheels = [
 
 [[package]]
 name = "cdk8s"
-version = "2.70.131"
+version = "2.70.132"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "constructs" },
     { name = "jsii" },
     { name = "publication" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/47/26/94b1b370a56809806dbb980e5d8d09eeb6b2e0f292c95bd05e4ab76f36bb/cdk8s-2.70.131.tar.gz", hash = "sha256:658fc03dca2c8c8506032b9c48c331481c84b033a559afb8d9b17cb29dd10e2b", size = 385170, upload-time = "2026-12-08T12:13:43.261Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f5/46/c491df766ffda6f10e338d3e8eb239f175a5f9e966d3b718588b5c86a76f/cdk8s-2.70.132.tar.gz", hash = "sha256:09ad6a6b88d407d725b2b25ecea545363b419ab1f8ceaede0e42048406399812", size = 387265, upload-time = "2026-12-14T12:14:36.809Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2f/af/2d92e578fcc864613368d7466e009548b9ec16d9700eaf97e74ffe96135f/cdk8s-2.70.131-py3-none-any.whl", hash = "sha256:a7dd1576c9faad52aa427b0b01298b6d0afd0ae4cacd8c006be1d9e7cf427b6d", size = 382770, upload-time = "2026-12-08T12:13:40.989Z" },
+    { url = "https://files.pythonhosted.org/packages/ff/f1/eec9194d47632a1f1c99d3c715fa0709f6a9250e9b871599898a72b4ce84/cdk8s-2.70.132-py3-none-any.whl", hash = "sha256:8f8719402c7fa779603cc68aa67addde09276cfb4e9c9de6a19cf65b069cd5ac", size = 384901, upload-time = "2026-12-14T12:14:34.249Z" },
 ]
 
 [[package]]
