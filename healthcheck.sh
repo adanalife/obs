@@ -20,6 +20,9 @@ set -u
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-root}"
 export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
 export SWAYSOCK="$XDG_RUNTIME_DIR/sway-ipc.sock"
+# Where the image keeps the helpers; scripts/check-healthcheck.sh points it at
+# a stub tree.
+OBS_ASSETS="${OBS_ASSETS:-/opt/obs}"
 
 # The Nix image starts OBS through a wrapper, which names the process
 # `.obs-wrapped`.
@@ -38,4 +41,4 @@ fi
 # Positive check: the seeded scene is the one on air and it holds sources.
 # Exits 0 when the WebSocket won't answer — that is unknown, not unhealthy,
 # and the checks above are the ones qualified to say.
-exec /opt/obs/venv/bin/python /opt/obs/bin/obs-scene-check
+exec "$OBS_ASSETS/venv/bin/python" "$OBS_ASSETS/bin/obs-scene-check"
