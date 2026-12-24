@@ -390,10 +390,17 @@ def test_url_ok_reads_the_status_and_shrugs_off_an_unreachable_host():
     import http.server
     import threading
 
+    served = threading.Event()
+
     class _Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
-            self.send_response(200 if self.path == "/ok" else 404)
+            self.send_response(404 if self.path == "/weather" else 200)
             self.end_headers()
+            if self.path == "/page":
+                # More than the socket buffers hold, so the write only
+                # completes if the client reads it.
+                self.wfile.write(b"x" * (8 << 20))
+                served.set()
 
         def log_message(self, *args):
             pass
@@ -405,6 +412,9 @@ def test_url_ok_reads_the_status_and_shrugs_off_an_unreachable_host():
         url_ok = loader_url_ok()
         assert url_ok(f"{base}/ok")
         assert not url_ok(f"{base}/weather")
+        # A probe that hangs up mid-page makes the server log a broken pipe.
+        assert url_ok(f"{base}/page")
+        assert served.wait(5)
     finally:
         server.shutdown()
         server.server_close()
