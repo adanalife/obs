@@ -78,7 +78,7 @@ without them (the healthcheck only needs OBS + the Wayland session up):
 | `OBS_QUALITY_PRESET` | encoder quality preset (`low` on stage) |
 | `OBS_STREAM_ENCODER` | encoder selection (e.g. VAAPI vs x264) |
 | `OBS_HUD` | `true` loads every overlay through one full-canvas `HUD` browser source (`/onscreens/render/hud`) instead of one source per overlay. Unset → one per overlay. Set per platform with `obs_hud` in `cdk8s/config.py` |
-| `OBS_VAAPI_FFMPEG_OPTS` | extra FFmpeg options for the VAAPI encoder (e.g. `low_power=1`) |
+| `OBS_VAAPI_FFMPEG_OPTS` | extra FFmpeg options for the VAAPI encoder (e.g. `low_power=1`). Unset → `low_power=1` on the `low` preset, none on `high` |
 | `DASHCAM_RTSP_URL` | the per-platform MediaMTX relay the dashcam arrives on (`rtsp://mediamtx-<platform>:8554/dashcam`) |
 | `ONSCREENS_URL_BASE` | the onscreens HTTP base for browser sources |
 
