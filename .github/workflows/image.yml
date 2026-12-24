@@ -133,7 +133,13 @@ jobs:
         run: |
           ref="ghcr.io/adanalife/obs:$TAG-${{ matrix.arch }}"
           docker tag obs:dev "$ref"
-          docker push "$ref"
+          # GHCR can answer `unknown blob` while both arches push the layers
+          # they share; a second push finds them there.
+          for attempt in 1 2 3; do
+            docker push "$ref" && exit 0
+            sleep $((attempt * 10))
+          done
+          exit 1
 
   # The required check: one name for the whole matrix, so it survives an arch
   # being added or dropped.
