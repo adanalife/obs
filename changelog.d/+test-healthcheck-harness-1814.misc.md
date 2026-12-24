@@ -1,1 +1,0 @@
-Cover the liveness probe: `scripts/check-healthcheck.sh` runs `healthcheck.sh` against stubbed `pgrep`, `swaymsg` and scene check, pinning its verdict for a missing OBS process, the Nix wrapper's process name, an unreachable compositor, the safe-mode crash dialog and the handoff to the scene check.
