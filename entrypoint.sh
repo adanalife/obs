@@ -34,6 +34,9 @@ case "${OBS_QUALITY_PRESET:-high}" in
     export OBS_VIDEO_BITRATE="${OBS_VIDEO_BITRATE:-1500}"
     export OBS_AUDIO_BITRATE=128
     export OBS_ENCODER_PRESET=ultrafast
+    # Low-power VAAPI encode costs picture quality but spares the iGPU render
+    # engine that the prod streams share. x264 ignores this.
+    export OBS_VAAPI_FFMPEG_OPTS="${OBS_VAAPI_FFMPEG_OPTS:-low_power=1}"
     echo "OBS quality preset: low (720p${OBS_FPS_COMMON}, ${OBS_VIDEO_BITRATE} kbps)"
     ;;
   *)

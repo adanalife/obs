@@ -264,6 +264,9 @@ scene_root=$(boot vaapi STREAM_PLATFORM=twitch OBS_STREAM_ENCODER=ffmpeg_vaapi_t
 scene_root=$(boot vaapi-lp STREAM_PLATFORM=twitch OBS_STREAM_ENCODER=ffmpeg_vaapi_tex OBS_VAAPI_FFMPEG_OPTS=low_power=1)
 [[ $(enc "$scene_root" .ffmpeg_opts) == low_power=1 ]] || fail "vaapi: OBS_VAAPI_FFMPEG_OPTS should reach ffmpeg_opts"
 
+scene_root=$(boot vaapi-low STREAM_PLATFORM=twitch OBS_STREAM_ENCODER=ffmpeg_vaapi_tex OBS_QUALITY_PRESET=low)
+[[ $(enc "$scene_root" .ffmpeg_opts) == low_power=1 ]] || fail "vaapi: low preset should encode in low-power mode"
+
 # Twitch-friendly defaults hold across both encoders.
 for case_dir in x264 vaapi; do
   [[ $(enc "$work/$case_dir/.config/obs-studio" .rate_control) == CBR ]] || fail "$case_dir: should be CBR"

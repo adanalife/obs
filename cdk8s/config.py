@@ -63,10 +63,11 @@ class EnvConfig:
     # high, 30 on low). tiktok runs 30 even on the high 1080p preset: its
     # portrait LIVE is unstable at 60fps.
     obs_fps: dict[str, int] = dataclasses.field(default_factory=dict)
-    # Per-platform FFmpeg options for the VAAPI encoder ({} = FFmpeg's
-    # defaults). "low_power=1" moves H.264 encode off the iGPU's render engine
-    # onto its fixed-function video engine, saving ~9 points of render per
-    # stream but softening the picture at every keyframe on dense foliage.
+    # Per-platform FFmpeg options for the VAAPI encoder ({} = the preset's:
+    # low_power=1 on low, FFmpeg's defaults on high). "low_power=1" moves H.264
+    # encode off the iGPU's render engine onto its fixed-function video engine,
+    # saving ~9 points of render per 1080p60 stream but softening the picture
+    # at every keyframe on dense foliage.
     obs_vaapi_ffmpeg_opts: dict[str, str] = dataclasses.field(default_factory=dict)
     # Platforms whose OBS loads every overlay through one full-canvas HUD page
     # instead of one browser source each. Needs an onscreens-server that serves
