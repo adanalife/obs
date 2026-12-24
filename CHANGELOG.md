@@ -13,6 +13,16 @@ former `adanalife/obs:3.4.1`.
 
 <!-- towncrier release notes start -->
 
+## [v2.25.1] — 2026-12-24
+
+### Fixed
+
+- The browser-source probe reads each page to the end, so onscreens-server stops logging a broken pipe for every check. ([#263](https://github.com/adanalife/obs/pull/263))
+
+### CI / Tooling
+
+- The image workflow retries a per-arch push that GHCR refuses with `unknown blob`. ([#264](https://github.com/adanalife/obs/pull/264))
+
 ## [v2.25.0] — 2026-12-23
 
 ### Changed
