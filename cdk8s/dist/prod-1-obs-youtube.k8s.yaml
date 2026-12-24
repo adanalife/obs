@@ -14,7 +14,6 @@ data:
   OBS_WEBSOCKET_PASSWD: adanalife
   OBS_QUALITY_PRESET: high
   OBS_STREAM_ENCODER: ffmpeg_vaapi_tex
-  OBS_VAAPI_FFMPEG_OPTS: low_power=1
   OBS_HUD: "true"
   STREAM_PLATFORM: youtube
 ---
@@ -61,7 +60,7 @@ spec:
         app.kubernetes.io/instance: obs-youtube
         app.kubernetes.io/part-of: tripbot
       annotations:
-        adanalife.dev/config-hash: 20b626a04e
+        adanalife.dev/config-hash: 8b16124159
     spec:
       securityContext:
         seccompProfile:

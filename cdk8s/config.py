@@ -65,7 +65,8 @@ class EnvConfig:
     obs_fps: dict[str, int] = dataclasses.field(default_factory=dict)
     # Per-platform FFmpeg options for the VAAPI encoder ({} = FFmpeg's
     # defaults). "low_power=1" moves H.264 encode off the iGPU's render engine
-    # onto its fixed-function video engine.
+    # onto its fixed-function video engine, saving ~9 points of render per
+    # stream but softening the picture at every keyframe on dense foliage.
     obs_vaapi_ffmpeg_opts: dict[str, str] = dataclasses.field(default_factory=dict)
     # Platforms whose OBS loads every overlay through one full-canvas HUD page
     # instead of one browser source each. Needs an onscreens-server that serves
@@ -136,10 +137,6 @@ ENVS: dict[str, EnvConfig] = {
         # known-good value — the exact ceiling in (4000, 6000] is untested.
         obs_fps={"tiktok": 30},
         obs_video_bitrate_kbps={"tiktok": 4000},
-        # low-power encode frees render engine, which is what two live streams
-        # nearly fill, but softens every keyframe on dense foliage. twitch
-        # takes the render-engine encode for the picture.
-        obs_vaapi_ffmpeg_opts={"youtube": "low_power=1"},
         obs_hud=("youtube",),
         obs_cpu_request="2",
         music_share=True,
