@@ -418,8 +418,12 @@ class ObsInstance(Construct):
 
         # --- resources (+ iGPU claim on GPU envs) ---
         # The CPU request is the CFS weight under contention — prod sizes it for
-        # real so co-tenant bursts can't starve the encoder.
-        requests: dict[str, str] = {"cpu": env.obs_cpu_request, "memory": "512Mi"}
+        # real so co-tenant bursts can't starve the encoder, and requests the
+        # memory a streaming OBS holds so the scheduler counts it.
+        requests: dict[str, str] = {
+            "cpu": env.obs_cpu_request,
+            "memory": env.obs_memory_request,
+        }
         limits: dict[str, str] = {"memory": "3Gi"}
         if env.gpu:
             requests["gpu.intel.com/i915"] = "1"
