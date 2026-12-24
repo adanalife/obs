@@ -18,8 +18,8 @@ repo owns only the OBS *image* and its deployment.
 A headless OBS Studio, driven entirely by baked-in config and supervised helper
 processes:
 
-- **OBS Studio** — PPA build on amd64 (CEF-bundled, for `browser_source`);
-  compiled from source against the aarch64 CEF tarball on arm64.
+- **OBS Studio** — the nixpkgs build on both arches, which carries the
+  CEF-backed `browser_source` the overlays need.
 - **Display stack** — `sway` (headless Wayland compositor) + `wayvnc` + noVNC, so
   OBS's OpenGL composite hits the host iGPU (VAAPI encode) and the desktop is
   reachable in a browser.
