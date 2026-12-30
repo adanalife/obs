@@ -126,7 +126,7 @@ spec:
           resources:
             requests:
               cpu: "2"
-              memory: 512Mi
+              memory: 1536Mi
               gpu.intel.com/i915: "1"
             limits:
               memory: 3Gi
