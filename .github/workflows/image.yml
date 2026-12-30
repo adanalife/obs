@@ -167,7 +167,13 @@ jobs:
       - name: Create multi-arch manifest lists
         run: |
           case "$GITHUB_REF" in
-            refs/tags/v*) tag="${GITHUB_REF_NAME#v}"; tags="$tag latest" ;;
+            refs/tags/v*)
+              tag="${GITHUB_REF_NAME#v}"; tags="$tag"
+              # latest follows the newest version, not the last tag run to
+              # finish: a re-run of an older tag leaves it alone.
+              newest=$(git ls-remote --tags --refs --sort=-v:refname "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" 'v*' | sed -n 1p)
+              if [ "${newest##*/}" = "$GITHUB_REF_NAME" ]; then tags="$tag latest"; fi
+              ;;
             *) tag=main; tags=main ;;
           esac
           for t in $tags; do
