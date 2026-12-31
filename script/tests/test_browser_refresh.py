@@ -339,22 +339,44 @@ def test_a_failing_url_is_remembered_and_left_alone():
         client,
         sleep=client.sleep,
         failing=failing,
-        now=lambda: 1000.0,
         probe=lambda url: url != "http://onscreens/right",
     ) == (2, 0)
-    assert failing == {"right rotating": 1000.0}
+    assert failing == {"right rotating": 1}
     assert ("shot", "right rotating") not in client.calls
+
+
+def test_a_url_that_keeps_failing_is_counted_run_by_run():
+    client, failing = _scene(), {"right rotating": 1}
+    refresh.refresh_blank(
+        client,
+        sleep=client.sleep,
+        failing=failing,
+        probe=lambda url: url != "http://onscreens/right",
+    )
+    assert failing == {"right rotating": 2}
 
 
 def test_a_recovered_url_reloads_its_source_even_with_content_on_it():
     # The 404 text is content: the screenshot alone would leave it up forever.
-    client, failing = _scene(), {"left rotating": 1000.0}
+    client, failing = _scene(), {"left rotating": refresh.CONFIRM_RUNS}
     assert refresh.refresh_blank(
         client, sleep=client.sleep, failing=failing, probe=lambda url: True
     ) == (2, 2)
     assert failing == {}
     assert ("shot", "left rotating") not in client.calls
     assert [c[1] for c in _writes(client)][:2] == ["left rotating"] * 2
+
+
+def test_a_url_that_failed_one_run_is_a_blip_and_its_page_is_left_on_air():
+    # The page was loaded before the blip and polls its way back; a reload
+    # would blink it on stream for nothing.
+    client, failing = _scene(), {"left rotating": 1}
+    refresh.refresh_blank(
+        client, sleep=client.sleep, failing=failing, probe=lambda url: True
+    )
+    assert failing == {}
+    assert ("shot", "left rotating") in client.calls
+    assert "left rotating" not in [c[1] for c in _writes(client)]
 
 
 class _Refusing(_Client):
@@ -366,7 +388,7 @@ class _Refusing(_Client):
 
 @pytest.mark.parametrize(
     "frame, failing",
-    [(BLANK, {}), (LIT, {"left rotating": 1000.0})],
+    [(BLANK, {}), (LIT, {"left rotating": 2})],
     ids=["blank", "recovered"],
 )
 def test_a_swap_that_fails_is_owed_to_the_next_run(frame, failing):
@@ -543,13 +565,23 @@ def test_a_failure_seen_by_one_run_is_reloaded_by_the_run_that_sees_it_recover(
     run_main, monkeypatch
 ):
     monkeypatch.setattr(refresh, "url_ok", lambda url: not url.endswith("left"))
-    first = _scene()
-    assert run_main(first) == 0
-    assert "left rotating" not in [c[1] for c in _writes(first)]
+    for _ in range(refresh.CONFIRM_RUNS):
+        down = _scene()
+        assert run_main(down) == 0
+        assert "left rotating" not in [c[1] for c in _writes(down)]
     monkeypatch.setattr(refresh, "url_ok", lambda url: True)
-    second = _scene()
-    assert run_main(second) == 0
-    assert "left rotating" in [c[1] for c in _writes(second)]
+    back = _scene()
+    assert run_main(back) == 0
+    assert "left rotating" in [c[1] for c in _writes(back)]
+
+
+def test_a_rollout_caught_by_one_run_reloads_nothing_the_next(run_main, monkeypatch):
+    monkeypatch.setattr(refresh, "url_ok", lambda url: False)
+    assert run_main(_scene()) == 0
+    monkeypatch.setattr(refresh, "url_ok", lambda url: True)
+    back = _scene()
+    assert run_main(back) == 0
+    assert "left rotating" not in [c[1] for c in _writes(back)]
 
 
 class _Stranding(_Client):

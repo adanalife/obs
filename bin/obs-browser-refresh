@@ -18,10 +18,14 @@ that reload itself found the page unreachable.
 
 An error page (a 404, a refused connection) is content, not blank, so the
 screenshot can't see it. Each run also fetches every source's url: one that
-fails is remembered, and the first run that finds it answering 2xx again
-reloads the source, which swaps the error page it loaded for the real one.
-shortcut: a page that failed and recovered entirely between two runs (or
-before the first) isn't seen; upgrade to reading the page's own status from
+fails CONFIRM_RUNS runs in a row is down for long enough to have been loaded
+as an error, and the first run that finds it answering 2xx again reloads the
+source, which swaps the error page for the real one. A url that fails one run
+and answers the next is a blip (an onscreens-server rollout): a page already
+loaded keeps its last state and polls its way back, so reloading it would
+only blink every overlay on air.
+shortcut: a page loaded as an error during an outage shorter than
+CONFIRM_RUNS runs isn't seen; upgrade to reading the page's own status from
 CEF if that window ever bites.
 
 A swap cut off between its two writes (a dropped websocket, a killed run)
@@ -62,11 +66,15 @@ RETRY_S = 3600
 # in the container's /tmp so a pod restart starts every source fresh.
 STATE_PATH = "/tmp/obs-browser-refresh.json"
 
-# When each source's url was first seen failing, kept between runs the same way.
+# How many runs in a row have found each source's url failing, kept between
+# runs the same way.
 FAILING_PATH = "/tmp/obs-browser-refresh-failing.json"
 
 # Each source's own url as last read from OBS, kept between runs the same way.
 URLS_PATH = "/tmp/obs-browser-refresh-urls.json"
+
+# How many failing runs in a row make an outage rather than a blip.
+CONFIRM_RUNS = 2
 
 # Bounds each url fetch, so every source fits the run's 60s timeout.
 PROBE_TIMEOUT_S = 3
@@ -150,10 +158,12 @@ def refresh_blank(
     With `force`, every source is reloaded unseen and `reloads` is left alone.
     The swap restores the source's own url, and both writes merge into the
     existing settings (overlay) so its size, css and the rest survive.
-    `failing` maps a source whose url `probe` found failing to when it was
-    first seen so, and is updated in place: a failing source is left alone
-    (a reload would only load the error again), and one whose url answers
-    again is reloaded whatever its frame shows.
+    `failing` maps a source whose url `probe` found failing to how many runs
+    in a row have seen it so, and is updated in place: a failing source is
+    left alone (a reload would only load the error again), one whose url
+    answers again after CONFIRM_RUNS failing runs is reloaded whatever its
+    frame shows, and one that failed fewer is forgotten and judged by its
+    frame like any other.
     `urls` maps a source to its own url and is updated in place, `remember`
     being called on each change so the url is saved before the source is
     blanked: a source found on about:blank gets that url back, and one with
@@ -194,9 +204,11 @@ def refresh_blank(
                 if remember:
                     remember()
             if not force and not probe(url):
-                failing.setdefault(name, now())
+                failing[name] = failing.get(name, 0) + 1
                 continue
-            recovered = not force and name in failing
+            recovered = not force and failing.get(name, 0) >= CONFIRM_RUNS
+            if not force and not recovered:
+                failing.pop(name, None)
             if not force and not recovered:
                 shot = client.get_source_screenshot(name, "bmp", SHOT_W, SHOT_H, -1)
                 if not is_blank(decode_screenshot(shot.image_data)):
