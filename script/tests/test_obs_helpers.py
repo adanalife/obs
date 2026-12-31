@@ -262,6 +262,12 @@ def test_dry_run_needs_no_key():
     assert (dry, error) == (True, None)
 
 
+def test_dry_run_leaves_a_piped_key_unread():
+    piped = io.StringIO("live_key_cccccccccc\n")
+    assert key_rotate.read_key(["--dry-run"], {}, piped) == (True, "", None)
+    assert piped.tell() == 0
+
+
 class _KeyClient:
     def __init__(self, live=False):
         self.settings = {
@@ -755,3 +761,27 @@ def test_a_restart_obs_refuses_fails_the_command(monkeypatch, capsys):
     _obsws(monkeypatch, _Broken)
     assert media_restart.main([]) == 1
     assert "request failed: 600" in capsys.readouterr().err
+
+
+def test_a_named_source_on_the_command_line_is_the_one_restarted(monkeypatch):
+    class _Both(_Connected):
+        scene = _TwoMediaSources()
+
+    _obsws(monkeypatch, _Both)
+    assert media_restart.main(["Background Audio"]) == 0
+    assert [name for name, _ in _Both.scene.restarted] == ["Background Audio"]
+
+
+def test_a_swap_obs_did_not_take_fails_the_command(monkeypatch):
+    # The exit code is the only thing a caller scripting the rotation reads.
+    class _Ignoring(_KeyClient):
+        def set_stream_service_settings(self, service_type, settings):
+            self.writes.append((service_type, settings))
+
+    class _Deaf(_Connected):
+        scene = _Ignoring()
+
+    monkeypatch.setenv("NEW_STREAM_KEY", "new_key_bbbbbbbbbb")
+    _obsws(monkeypatch, _Deaf)
+    assert key_rotate.main([]) == 1
+    assert len(_Deaf.scene.writes) == 1
