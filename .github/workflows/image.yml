@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
 
 # On main only the newest merge matters — :main tracks HEAD. A tag run is
-# never cancelled: the prod PreSync gate holds a sync until its tag exists.
+# never canceled: the prod PreSync gate holds a sync until its tag exists.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
